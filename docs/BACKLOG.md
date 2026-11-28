@@ -176,7 +176,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-45d | Make the ceiling read as suspended panels with fluorescent fixtures | P1 | 4 | D-45a | done |
 | D-46 | Give generated rooms deterministic archetypes | P1 | 4 | D-11, D-38 | done |
 | D-47 | Add non-blocking, archetype-specific room props | P2 | 4 | D-46, D-45c | done |
-| D-48 | Add room labels and navigational signage | P2 | 4 | D-46, D-47 | pending |
+| D-48 | Add room labels and navigational signage | P2 | 4 | D-46, D-47 | done |
 | D-49 | Generate occasional landmark rooms | P3 | 4 | D-46, D-11 | pending |
 | D-50 | Vary room lighting by archetype | P2 | 4 | D-46, D-45d | pending |
 | D-51 | Add subtle ambient audio by room archetype | P3 | 4 | D-46, D-41b | pending |
@@ -2750,7 +2750,10 @@ Files: `js/renderer.js`, `js/world.js`, tests.
 
 Decisions:
 - Room numbers and labels are decorative identifiers, not a quest objective or guaranteed navigation system.
-- Decide the label vocabulary and minimum readable size during implementation review.
+- Use fixed archetype labels (AULA, LAB and OFICINA) and a four-way compass for the immediate chunk exits. The generator guarantees all four connections; the sign does not describe routes beyond them.
+- Draw the plaque at 50 by 37 texels, between y=9 and y=46, so it stays above the wall accent bands.
+- Prefer a sign facade separate from windows and props; if corridor openings leave no such wall, use another free wall cell. Omit the plaque rather than cover a window or prop when no safe cell exists.
+- Cache each room's window, prop and sign placement in a WeakMap so wall strips do not repeat the placement search every frame.
 
 ## D-49: Generate occasional landmark rooms
 

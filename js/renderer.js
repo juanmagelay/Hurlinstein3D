@@ -224,6 +224,12 @@ function createWallTextureCanvas(variant = 0) {
     drawLaboratoryProp(context);
   } else if (variant === 5) {
     drawOfficeProp(context);
+  } else if (variant === 6) {
+    drawRoomSign(context, "AULA");
+  } else if (variant === 7) {
+    drawRoomSign(context, "LAB");
+  } else if (variant === 8) {
+    drawRoomSign(context, "OFICINA");
   }
 
   return canvas;
@@ -278,6 +284,26 @@ function drawOfficeProp(context) {
   context.fillRect(36, 28, 7, 1);
   context.fillStyle = "#536866";
   context.fillRect(14, 40, 36, 2);
+}
+
+// D-48: room identity and the four guaranteed chunk exits share one plaque.
+function drawRoomSign(context, label) {
+  context.fillStyle = "#344747";
+  context.fillRect(7, 9, 50, 37);
+  context.fillStyle = "#a6b1a7";
+  context.fillRect(9, 11, 46, 33);
+  context.fillStyle = "#455f59";
+  context.fillRect(11, 13, 42, 29);
+  context.fillStyle = "#e0d8ba";
+  context.font = "bold 7px monospace";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, 32, 19);
+  context.font = "bold 6px monospace";
+  context.fillText("N", 32, 26);
+  context.fillText("W", 20, 34);
+  context.fillText("E", 44, 34);
+  context.fillText("S", 32, 40);
 }
 
 // D-45c: the wall base stays visible above, below and beside every window.
@@ -800,32 +826,50 @@ function updateFloorCasting(surface, camera, enabled) {
 }
 
 // D-45c: windows belong to a room facade, not to arbitrary wall cells.
+const roomWallDecorationCache = new WeakMap();
+
 function getWallVariant(mapX, mapY, side = 0) {
   const room = getWindowRoomAtWall(mapX, mapY, side);
   if (!room) {
     return 0;
   }
 
-  const windows = getRoomWindowCells(room);
-  const window = windows.find((candidate) => candidate.x === mapX && candidate.y === mapY);
+  const decorations = getRoomWallDecorations(room);
+  const window = decorations.windows.find((candidate) =>
+    candidate.x === mapX && candidate.y === mapY);
   if (window) {
     return getCellHash(window.x, window.y) % 3 === 0 ? 1 : 2;
   }
 
-  const prop = getRoomPropCells(room).find((candidate) =>
+  const prop = decorations.props.find((candidate) =>
     candidate.x === mapX && candidate.y === mapY);
-  return prop ? prop.variant : 0;
+  if (prop) {
+    return prop.variant;
+  }
+
+  const sign = decorations.signs.find((candidate) =>
+    candidate.x === mapX && candidate.y === mapY);
+  return sign ? sign.variant : 0;
+}
+
+function getRoomWallDecorations(room) {
+  if (!roomWallDecorationCache.has(room)) {
+    const windows = getRoomWindowCells(room);
+    const props = getRoomPropCells(room, windows);
+    const signs = getRoomSignCells(room, windows, props);
+    roomWallDecorationCache.set(room, { windows, props, signs });
+  }
+  return roomWallDecorationCache.get(room);
 }
 
 // D-47: choose one deterministic wall detail, on a facade separate from windows.
-function getRoomPropCells(room) {
+function getRoomPropCells(room, windows = getRoomWindowCells(room)) {
   const propVariants = { classroom: 3, laboratory: 4, office: 5 };
   const variant = propVariants[room.archetype];
   if (!variant) {
     return [];
   }
 
-  const windows = getRoomWindowCells(room);
   const windowFacade = windows.length > 0
     ? getRoomFacadeForWall(room, windows[0].x, windows[0].y)
     : -1;
@@ -852,6 +896,45 @@ function getRoomFacadeForWall(room, x, y) {
   if (y === room.y + room.height) return 1;
   if (x === room.x - 1) return 2;
   return 3;
+}
+
+// D-48: use an unused room facade so the plaque never replaces a window or prop.
+function getRoomSignCells(
+  room,
+  windows = getRoomWindowCells(room),
+  props = getRoomPropCells(room, windows),
+) {
+  const signVariants = { classroom: 6, laboratory: 7, office: 8 };
+  const variant = signVariants[room.archetype];
+  if (!variant) {
+    return [];
+  }
+
+  const windowFacades = new Set(windows.map((window) =>
+    getRoomFacadeForWall(room, window.x, window.y)));
+  const occupiedFacades = new Set([
+    ...windowFacades,
+    ...props.map((prop) => getRoomFacadeForWall(room, prop.x, prop.y)),
+  ]);
+  const startFacade = getCellHash(room.x, room.y + room.height) % 4;
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let offset = 0; offset < 4; offset += 1) {
+      const facade = (startFacade + offset) % 4;
+      if (windowFacades.has(facade) || (pass === 0 && occupiedFacades.has(facade))) {
+        continue;
+      }
+      const candidates = getRoomFacadeCandidates(room, facade).filter((candidate) =>
+        props.every((prop) => prop.x !== candidate.x || prop.y !== candidate.y) &&
+        windows.every((window) =>
+          Math.abs(window.x - candidate.x) + Math.abs(window.y - candidate.y) > 1));
+      if (candidates.length === 0) {
+        continue;
+      }
+      const index = getCellHash(room.x + room.width, room.y + room.height) % candidates.length;
+      return [{ ...candidates[index], variant }];
+    }
+  }
+  return [];
 }
 
 // TDD 4.2 / D-45c: room bounds decide which wall cells can hold windows.
@@ -926,7 +1009,7 @@ function initWallTextures() {
   if (wallTextureColumns) {
     return;
   }
-  wallTextureColumns = [0, 1, 2, 3, 4, 5].map((variant) =>
+  wallTextureColumns = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((variant) =>
     sliceTextureColumns(createWallTextureCanvas(variant), wallTextureSize, wallTextureSize));
 }
 

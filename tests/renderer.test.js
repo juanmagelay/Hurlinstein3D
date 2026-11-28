@@ -20,6 +20,7 @@ const getChunkWallColor = getGlobal("getChunkWallColor");
 const getWallVariant = getGlobal("getWallVariant");
 const getRoomPropCells = getGlobal("getRoomPropCells");
 const getRoomWindowCells = getGlobal("getRoomWindowCells");
+const getRoomSignCells = getGlobal("getRoomSignCells");
 const getRoomFacadeForWall = getGlobal("getRoomFacadeForWall");
 const getWallColor = getGlobal("getWallColor");
 const side1Brightness = getGlobal("side1Brightness");
@@ -473,6 +474,83 @@ test("D-47 room props are deterministic, archetype-specific and separate from wi
   }
 });
 
+test("D-48 room signs are deterministic and use a facade separate from windows and props", () => {
+  const restore = getGlobal(`(function () {
+    const oldGetCell = getCell;
+    const oldRooms = new Map(roomsByChunk);
+    getCell = function () { return 1; };
+    return function () {
+      getCell = oldGetCell;
+      roomsByChunk.clear();
+      for (const [key, rooms] of oldRooms) roomsByChunk.set(key, rooms);
+    };
+  })()`);
+  try {
+    const archetypes = ["classroom", "laboratory", "office"];
+    for (const [index, archetype] of archetypes.entries()) {
+      const room = { x: -13 + index * 16, y: -13, width: 8, height: 8, archetype };
+      getGlobal(`roomsByChunk.set(
+        getChunkKey(Math.floor(${room.x} / chunkSize), Math.floor(${room.y} / chunkSize)),
+        [${JSON.stringify(room)}])`);
+      const first = getGlobal(`JSON.stringify(getRoomSignCells(${JSON.stringify(room)}))`);
+      const second = getGlobal(`JSON.stringify(getRoomSignCells(${JSON.stringify(room)}))`);
+      assert.equal(first, second);
+      const signs = JSON.parse(first);
+      const props = getRoomPropCells(room);
+      const windows = getRoomWindowCells(room);
+      assert.equal(signs.length, 1);
+      assert.equal(signs[0].variant, index + 6);
+      assert.equal(getWallVariant(signs[0].x, signs[0].y,
+        signs[0].x === room.x - 1 || signs[0].x === room.x + room.width ? 0 : 1), index + 6);
+      for (const occupied of [...Array.from(props), ...Array.from(windows)]) {
+        assert.notDeepEqual({ x: signs[0].x, y: signs[0].y }, occupied);
+        assert.notEqual(getRoomFacadeForWall(room, signs[0].x, signs[0].y),
+          getRoomFacadeForWall(room, occupied.x, occupied.y));
+      }
+    }
+    assert.deepEqual(Array.from(getRoomSignCells({ x: 3, y: 3, width: 6, height: 6 })), []);
+  } finally {
+    restore();
+  }
+});
+
+test("D-48 generated room signs are deterministic and never change the map", () => {
+  const world = loadScripts();
+  const getGeneratedRooms = world("getRoomsForChunk");
+  const getGeneratedSignCells = world("getRoomSignCells");
+  const getCell = world("getCell");
+  const getGeneratedChunk = world("getChunkCells");
+  const getGeneratedProps = world("getRoomPropCells");
+  const getGeneratedWindows = world("getRoomWindowCells");
+  const chunkSize = world("chunkSize");
+  let placedSigns = 0;
+  for (let seed = 0; seed < 24; seed += 1) {
+    world("resetGame")(seed);
+    for (const [cx, cy] of [[-3, -2], [0, 0], [2, 3]]) {
+      const cellsBefore = Array.from(getGeneratedChunk(cx, cy));
+      const rooms = getGeneratedRooms(cx, cy);
+      for (const room of rooms) {
+        const signs = Array.from(getGeneratedSignCells(room));
+        const repeatedSigns = Array.from(getGeneratedSignCells(room));
+        assert.deepEqual(signs, repeatedSigns);
+        assert.ok(signs.length <= 1);
+        if (signs.length === 1) {
+          placedSigns += 1;
+          for (const occupied of [
+            ...Array.from(getGeneratedProps(room)),
+            ...Array.from(getGeneratedWindows(room)),
+          ]) {
+            assert.notDeepEqual({ x: signs[0].x, y: signs[0].y }, occupied);
+          }
+        }
+      }
+      assert.deepEqual(Array.from(getGeneratedChunk(cx, cy)), cellsBefore);
+      assert.ok(getCell(cx * chunkSize + 8, cy * chunkSize) === 0);
+    }
+  }
+  assert.ok(placedSigns > 0);
+});
+
 test("D-45c window variants keep the shared plaster wall and use an inset horizontal opening", () => {
   const restoreDocument = getGlobal(`(function () {
     const hadDocument = typeof document !== "undefined";
@@ -570,6 +648,31 @@ test("D-47 procedural room props stay inside the wall and above the accent bands
     assert.ok(draws.length > 0);
     assert.ok(draws.every((rect) => rect.x >= 0 && rect.y >= 0
       && rect.x + rect.width <= 64 && rect.y + rect.height <= 48));
+  }
+});
+
+test("D-48 room plaques identify the archetype and show only the four immediate directions", () => {
+  const labels = ["AULA", "LAB", "OFICINA"];
+  const draws = labels.map((label) => JSON.parse(getGlobal(`
+    (function () {
+      const text = [];
+      const context = {
+        fillStyle: "",
+        font: "",
+        textAlign: "",
+        textBaseline: "",
+        fillRect: function () {},
+        fillText: function (value, x, y) {
+          text.push({ value: value, x: x, y: y });
+        }
+      };
+      drawRoomSign(context, "${label}");
+      return JSON.stringify(text);
+    })()
+  `)));
+  for (let index = 0; index < draws.length; index += 1) {
+    assert.equal(draws[index][0].value, labels[index]);
+    assert.deepEqual(draws[index].slice(1).map((entry) => entry.value), ["N", "W", "E", "S"]);
   }
 });
 
