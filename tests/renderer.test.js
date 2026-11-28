@@ -25,6 +25,8 @@ const shadeColor = getGlobal("shadeColor");
 const wallDepthBuffer = getGlobal("wallDepthBuffer");
 const getWallDepthAtColumn = getGlobal("getWallDepthAtColumn");
 const getLitWallColor = getGlobal("getLitWallColor");
+const getWallStripColor = getGlobal("getWallStripColor");
+const getWallTextureTint = getGlobal("getWallTextureTint");
 const ambientLight = getGlobal("ambientLight");
 const getRowDistance = getGlobal("getRowDistance");
 const getFloorWorldPoint = getGlobal("getFloorWorldPoint");
@@ -276,15 +278,163 @@ test("D-28d a steady lamp never dims and a flickering one blinks twice per perio
   assert.ok(dimSamples / samples < 0.1);
 });
 
-test("D-28b wall variants are stable and cover all three across negative cells", () => {
-  const variants = new Set();
-  for (let x = -20; x < 20; x += 1) {
-    for (let y = -20; y < 20; y += 1) {
-      assert.equal(getWallVariant(x, y), getWallVariant(x, y));
-      variants.add(getWallVariant(x, y));
+test("D-45c rooms get at most two separated windows on one deterministic facade", () => {
+  const restore = getGlobal(`(function () {
+    const oldGetCell = getCell;
+    const oldRooms = new Map(roomsByChunk);
+    getCell = function () { return 1; };
+    return function () {
+      getCell = oldGetCell;
+      roomsByChunk.clear();
+      for (const [key, rooms] of oldRooms) roomsByChunk.set(key, rooms);
+    };
+  })()`);
+  try {
+    const room = { x: 3, y: 3, width: 8, height: 8 };
+    getGlobal(`roomsByChunk.set(getChunkKey(0, 0), [${JSON.stringify(room)}])`);
+    const variants = [];
+    for (let x = room.x - 1; x <= room.x + room.width; x += 1) {
+      variants.push({ x, y: room.y - 1, side: 1 });
+      variants.push({ x, y: room.y + room.height, side: 1 });
     }
+    for (let y = room.y - 1; y <= room.y + room.height; y += 1) {
+      variants.push({ x: room.x - 1, y, side: 0 });
+      variants.push({ x: room.x + room.width, y, side: 0 });
+    }
+    const windows = variants
+      .map((cell) => ({ ...cell, variant: getWallVariant(cell.x, cell.y, cell.side) }))
+      .filter((cell) => cell.variant !== 0);
+    assert.ok(windows.length > 0 && windows.length <= 2);
+    assert.equal(new Set(windows.map(({ x, y }) => x === room.x - 1 || x === room.x + room.width ? "vertical" : "horizontal")).size, 1);
+    if (windows.length === 2) {
+      assert.equal(Math.abs(windows[0].x - windows[1].x) + Math.abs(windows[0].y - windows[1].y), 2);
+    }
+    assert.deepEqual(
+      windows.map(({ x, y, side }) => getWallVariant(x, y, side)),
+      windows.map(({ variant }) => variant),
+    );
+  } finally {
+    restore();
   }
-  assert.deepEqual([...variants].sort(), [0, 1, 2]);
+});
+
+test("D-45c corridor and non-room walls stay plaster", () => {
+  const restore = getGlobal(`(function () {
+    const oldGetCell = getCell;
+    const oldRooms = new Map(roomsByChunk);
+    getCell = function () { return 1; };
+    return function () {
+      getCell = oldGetCell;
+      roomsByChunk.clear();
+      for (const [key, rooms] of oldRooms) roomsByChunk.set(key, rooms);
+    };
+  })()`);
+  try {
+    const room = { x: 3, y: 3, width: 6, height: 6 };
+    getGlobal(`roomsByChunk.set(getChunkKey(0, 0), [${JSON.stringify(room)}])`);
+    assert.equal(getWallVariant(12, 8, 0), 0);
+    assert.equal(getWallVariant(8, 12, 1), 0);
+  } finally {
+    restore();
+  }
+});
+
+test("D-45c room window placement is deterministic across negative chunk coordinates", () => {
+  const restore = getGlobal(`(function () {
+    const oldGetCell = getCell;
+    const oldRooms = new Map(roomsByChunk);
+    getCell = function () { return 1; };
+    return function () {
+      getCell = oldGetCell;
+      roomsByChunk.clear();
+      for (const [key, rooms] of oldRooms) roomsByChunk.set(key, rooms);
+    };
+  })()`);
+  try {
+    const room = { x: -13, y: -13, width: 8, height: 8 };
+    getGlobal(`roomsByChunk.set(getChunkKey(-1, -1), [${JSON.stringify(room)}])`);
+    const first = getGlobal(`JSON.stringify(getRoomWindowCells(${JSON.stringify(room)}))`);
+    const second = getGlobal(`JSON.stringify(getRoomWindowCells(${JSON.stringify(room)}))`);
+    assert.equal(first, second);
+    const windows = JSON.parse(first);
+    assert.ok(windows.length > 0 && windows.length <= 2);
+    for (const window of windows) {
+      assert.ok(window.x < 0 && window.y < 0);
+      assert.ok(getWallVariant(window.x, window.y, window.x === room.x - 1 || window.x === room.x + room.width ? 0 : 1) > 0);
+    }
+  } finally {
+    restore();
+  }
+});
+
+test("D-45c window variants keep the shared plaster wall and use an inset horizontal opening", () => {
+  const restoreDocument = getGlobal(`(function () {
+    const hadDocument = typeof document !== "undefined";
+    const previousDocument = hadDocument ? document : undefined;
+    return function () {
+      if (hadDocument) globalThis.document = previousDocument;
+      else delete globalThis.document;
+      delete globalThis.wallTextureDraws;
+    };
+  })()`);
+  getGlobal(`
+    wallTextureDraws = [];
+    document = {
+      createElement: function () {
+        return {
+          getContext: function () {
+            return {
+              fillStyle: "",
+              globalAlpha: 1,
+              fillRect: function (x, y, width, height) {
+                wallTextureDraws.push({
+                  color: this.fillStyle,
+                  x: x,
+                  y: y,
+                  width: width,
+                  height: height
+                });
+              },
+              save: function () {},
+              restore: function () {}
+            };
+          }
+        };
+      }
+    };
+  `);
+
+  function recordTexture(variant) {
+    getGlobal("wallTextureDraws = []");
+    getGlobal(`createWallTextureCanvas(${variant})`);
+    return Array.from(getGlobal("wallTextureDraws"), (rect) => ({
+      color: rect.color,
+      x: rect.x,
+      y: rect.y,
+      width: rect.width,
+      height: rect.height,
+    }));
+  }
+
+  try {
+    const plaster = recordTexture(0);
+    const louvers = recordTexture(1);
+    const glass = recordTexture(2);
+    const frame = (draws) => draws.find((rect) =>
+      rect.x === 5 && rect.y === 9 && rect.width === 54 && rect.height === 35);
+
+    assert.ok(frame(louvers));
+    assert.ok(frame(glass));
+    assert.equal(frame(plaster), undefined);
+    assert.ok(louvers.some((rect) => rect.x === 0 && rect.y === 0 && rect.width === 64 && rect.height === 64));
+    assert.ok(glass.some((rect) => rect.x === 0 && rect.y === 0 && rect.width === 64 && rect.height === 64));
+    assert.ok(glass.some((rect) => rect.x === 8 && rect.y === 12 && rect.width === 23 && rect.height === 28));
+    assert.ok(glass.some((rect) => rect.x === 33 && rect.y === 12 && rect.width === 23 && rect.height === 28));
+    assert.ok(louvers.every((rect) => rect.x >= 0 && rect.y >= 0
+      && rect.x + rect.width <= 64 && rect.y + rect.height <= 64));
+  } finally {
+    restoreDocument();
+  }
 });
 
 // Stands in for a PIXI.Graphics and records what drawWalls asks it to draw
@@ -380,6 +530,26 @@ test("wall color combines chunk, side and distance shading", () => {
   assert.equal(getWallColor(-1, 0, 0, 0), baseColor);
   assert.equal(getWallColor(-1, 0, 1, 0), shadeColor(baseColor, side1Brightness));
   assert.equal(getWallColor(-1, 0, 0, 18), shadeColor(baseColor, 0.08));
+});
+
+test("D-45c textured walls keep neutral material brightness and a subtle stable chunk tint", () => {
+  const player = { posX: 0, posY: 0, dirX: 1, dirY: 0, planeX: 0, planeY: 0.66 };
+  const ray = { mapX: 0, mapY: 0, side: 0, perpWallDist: 1 };
+  getGlobal("useLighting = false");
+  try {
+    const textureTint = getWallTextureTint(player, 0, ray);
+    const flatTint = getWallStripColor(player, 0, ray);
+    const nextChunkTint = getWallTextureTint(player, 0, { ...ray, mapX: 16 });
+    const sideTint = getWallTextureTint(player, 0, { ...ray, side: 1 });
+    for (const shift of [0, 8, 16]) {
+      assert.ok(((textureTint >> shift) & 0xff) > ((flatTint >> shift) & 0xff));
+    }
+    assert.notEqual(textureTint, nextChunkTint);
+    assert.equal(textureTint, getWallTextureTint(player, 0, ray));
+    assert.ok(sideTint < textureTint);
+  } finally {
+    getGlobal("useLighting = true");
+  }
 });
 
 test("the canvas is 16:9 and casts 640 rays", () => {

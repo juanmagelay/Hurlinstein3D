@@ -172,7 +172,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-44 | `CLAUDE.md` as a public record of the development process | P2 | 4 | D-43 | done |
 | D-45a | Specify the material and readability pass in the TDD | P1 | 4 | D-28b, D-28c, D-28d, D-29b | done |
 | D-45b | Make the floor read as worn institutional tile | P1 | 4 | D-45a | in progress |
-| D-45c | Improve plaster, louver and glass wall materials | P1 | 4 | D-45a | pending |
+| D-45c | Improve plaster, louver and glass wall materials | P1 | 4 | D-45a | done |
 | D-45d | Make the ceiling read as suspended panels with fluorescent fixtures | P1 | 4 | D-45a | pending |
 
 ## Backlog review (2026-11-20)
@@ -2650,10 +2650,13 @@ Decisions:
 ## D-45c: Improve plaster, louver and glass wall materials
 
 Acceptance criteria:
-- Plaster remains visibly light and neutral under chunk tint and lighting; the green and light-blue institutional accents remain identifiable.
+- Textured materials share a muted green-gray and petroleum palette; plaster remains light, frames are dark petroleum rather than near-black, and green is the lead accent with blue as secondary.
+- Plaster is the dominant wall material. Each room selects one facade deterministically and places at most two windows there, separated by at least one cell and kept away from corners. Corridors and other wall spans remain plaster.
+- All variants share a plaster wall base. A window is an inset horizontal opening, about 54 by 35 px on the 64 by 64 px wall tile, with plaster visible above, below and at both sides; it must not read as a floor-to-ceiling door or panel.
+- Glass uses two tall panes with one vertical mullion, not four square panes. Some windows have thin louvers in front of visible glass; louvers are a window style, not a separately distributed wall material.
 - Add subtle plaster grain and restrained localized wear, with a narrow baseboard separating wall and floor.
 - Louvers read as window slats with discernible edges; glass reads as framed panes with restrained static highlights, without implementing transparency or reflections.
-- Preserve deterministic material selection for a given world cell, including negative coordinates.
+- Window placement is deterministic from room coordinates and actual room bounds, including negative chunk coordinates.
 - Check close and distant walls, both faces, with CRT on and off; corridor materials remain legible without flattening the night lighting.
 
 Files: `js/renderer.js`, `js/config.js`.
@@ -2661,6 +2664,14 @@ Files: `js/renderer.js`, `js/config.js`.
 Decisions:
 - Avoid arbitrary high-contrast damage and do not increase texture resolution merely for its own sake.
 - Adjust the texture tinting only as needed to preserve the material's identity; do not remove chunk color variation from flat-color mode.
+- The screenshot review found that white-gray surfaces beside near-black windows did not read as one building. The target is now a shared green-gray and petroleum palette, with fewer window spans and plaster as the dominant wall material.
+- The plaster canvas has a gray-green base, sparse precomputed grain, a few faded marks near the bottom and a narrow baseboard. The louver texture has separate slat highlights, faces and recesses; the glass texture has framed panes and static highlights.
+- A room selects one facade from its actual bounds and places up to two windows on it, skipping corners and corridor openings. The windows are separated by at least one wall cell. Corridors do not get decorative windows.
+- The screenshot review showed that the original glass texture looked like a full-height door. All three variants now draw the same plaster wall first; glass and louver details are inset between y=9 and y=44, leaving wall, stripe and baseboard visible around them. Glass has two vertical panes only.
+- Louvers are thin horizontal slats over blue-green glass, with visible gaps between slats. Window placement is room-aware: at most two on one selected facade per room, separated and never placed in corridors or on other walls.
+- Textured walls blend 20% of the chunk color into a neutral tint, then apply the existing face and light or distance shading. Flat-color rendering keeps its original chunk palette.
+- Tests verify deterministic room placement, a one-cell gap, a maximum of two windows on one facade, plaster-only non-room walls, the inset window bounds, and textured tint and face shading.
+- Juanma confirmed the latest window shape and room-aware distribution visually. The full close/far, both-face check with lighting and CRT remains part of the broader material review.
 
 ## D-45d: Make the ceiling read as suspended panels with fluorescent fixtures
 

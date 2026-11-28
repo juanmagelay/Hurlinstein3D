@@ -76,6 +76,8 @@ const distanceBrightnessBands = [1, 0.75, 0.4, 0.08];
 // Set to false to fall back to the flat color mode of TDD 1.3.
 let useWallTextures = true;
 const wallTextureSize = 64;
+// D-45c: retain chunk identity without tinting textured plaster toward black
+const wallTextureChunkTint = 0.2;
 // A very close wall would need an enormous sprite; clamp it to keep it sane
 const wallSpriteMaxHeight = screenHeight * 8;
 

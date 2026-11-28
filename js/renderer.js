@@ -171,6 +171,27 @@ function getWallStripColor(player, stripX, ray) {
   return getLitWallColor(ray.mapX, ray.mapY, ray.side, lightFactor);
 }
 
+// D-45c: textured walls keep the lighting and face shading, but use a mostly
+// neutral tint so the plaster stays readable. Chunk color remains a subtle hue.
+function getWallTextureTint(player, stripX, ray) {
+  const faceBrightness = ray.side === 1 ? side1Brightness : 1;
+  let illumination;
+  if (useLighting) {
+    const hit = getWallHitPoint(player, stripX, ray);
+    const lights = getLightsAtCell(ray.mapX, ray.mapY);
+    illumination = getWallLight(hit.x, hit.y, hit.normalX, hit.normalY, lights);
+  } else {
+    illumination = getDistanceBrightness(ray.perpWallDist);
+  }
+
+  const chunkColor = getChunkWallColor(ray.mapX, ray.mapY);
+  const red = 255 - (255 - ((chunkColor >> 16) & 0xff)) * wallTextureChunkTint;
+  const green = 255 - (255 - ((chunkColor >> 8) & 0xff)) * wallTextureChunkTint;
+  const blue = 255 - (255 - (chunkColor & 0xff)) * wallTextureChunkTint;
+  const neutralChunkTint = (toColorByte(red) << 16) | (toColorByte(green) << 8) | toColorByte(blue);
+  return shadeColor(neutralChunkTint, faceBrightness * illumination);
+}
+
 // TDD 6.4 and 6.5: runs once, outside the ticker, and again only when the
 // canvas width changes (D-16a). Ceiling above the horizon, floor below it.
 // D-40b: both reach maxPitchShare of the screen height past the screen edges,
@@ -184,43 +205,115 @@ function drawCeilingAndFloor(graphics) {
   graphics.rect(0, horizonY, screenWidth, screenHeight - horizonY + margin).fill(floorColor);
 }
 
-// D-09 / D-28b: a procedural wall texture on a hidden canvas, in light neutral
-// tones, so the chunk color and the shading tint it through the sprite tint.
-// Variant 0: white plaster with a green and light blue stripe near the floor.
-// Variant 1: a window band covered by black horizontal louvers.
-// Variant 2: tall glass panes between frames.
+// D-09 / D-28b / D-45c: every wall variant shares the same plaster, accents
+// and baseboard. Window variants add an inset feature instead of replacing it.
 function createWallTextureCanvas(variant = 0) {
   const canvas = document.createElement("canvas");
   canvas.width = wallTextureSize;
   canvas.height = wallTextureSize;
   const context = canvas.getContext("2d");
 
-  context.fillStyle = variant === 2 ? "#263743" : "#9aa9ae";
-  context.fillRect(0, 0, wallTextureSize, wallTextureSize);
-  if (variant === 0) {
-    context.fillStyle = "#b7c5c5";
-    context.fillRect(0, 0, wallTextureSize, 48);
-    context.fillStyle = "#42695e";
-    context.fillRect(0, 48, wallTextureSize, 5);
-    context.fillStyle = "#77a1a5";
-    context.fillRect(0, 53, wallTextureSize, 3);
-  } else if (variant === 1) {
-    context.fillStyle = "#435866";
-    context.fillRect(0, 0, wallTextureSize, wallTextureSize);
-    context.fillStyle = "#090d12";
-    for (let y = 4; y < wallTextureSize; y += 8) context.fillRect(0, y, wallTextureSize, 4);
-    context.fillStyle = "#637a83";
-    for (let y = 5; y < wallTextureSize; y += 8) context.fillRect(0, y, wallTextureSize, 1);
-  } else {
-    context.fillStyle = "#647b80";
-    context.fillRect(4, 0, 3, wallTextureSize);
-    context.fillRect(32, 0, 2, wallTextureSize);
-    context.fillRect(58, 0, 3, wallTextureSize);
-    context.fillStyle = "#9bb5b8";
-    context.fillRect(7, 0, 1, wallTextureSize);
+  drawPlasterWall(context);
+  if (variant === 1) {
+    drawLouverWindow(context);
+  } else if (variant === 2) {
+    drawGlassWindow(context);
   }
 
   return canvas;
+}
+
+// D-45c: the wall base stays visible above, below and beside every window.
+function drawPlasterWall(context) {
+  context.fillStyle = "#b7c4be";
+  context.fillRect(0, 0, wallTextureSize, wallTextureSize);
+  drawPlasterGrain(context);
+  drawPlasterWear(context);
+  context.fillStyle = "#526d62";
+  context.fillRect(0, 48, wallTextureSize, 5);
+  context.fillStyle = "#789894";
+  context.fillRect(0, 53, wallTextureSize, 3);
+  context.fillStyle = "#82938f";
+  context.fillRect(0, 58, wallTextureSize, 1);
+  context.fillStyle = "#586b6b";
+  context.fillRect(0, 59, wallTextureSize, 3);
+  context.fillStyle = "#45585a";
+  context.fillRect(0, 62, wallTextureSize, 2);
+}
+
+// D-45c: a high, horizontal window leaves a clear plaster border and sill.
+function drawWindowFrame(context) {
+  context.fillStyle = "#334b4d";
+  context.fillRect(5, 9, 54, 35);
+  context.fillStyle = "#83928d";
+  context.fillRect(7, 11, 50, 1);
+  context.fillRect(7, 11, 1, 29);
+  context.fillStyle = "#455a59";
+  context.fillRect(7, 40, 50, 4);
+  context.fillStyle = "#71827d";
+  context.fillRect(7, 40, 50, 1);
+}
+
+// D-45c: narrow louvers sit in front of glass within the shared opening.
+function drawLouverWindow(context) {
+  drawWindowFrame(context);
+  context.fillStyle = "#536f6c";
+  context.fillRect(8, 12, 48, 28);
+  for (let y = 15; y < 37; y += 4) {
+    context.fillStyle = "#81928b";
+    context.fillRect(9, y, 46, 1);
+    context.fillStyle = "#526966";
+    context.fillRect(9, y + 1, 46, 1);
+  }
+  context.fillStyle = "#77908a";
+  context.fillRect(9, 37, 46, 2);
+  context.fillStyle = "#3b5352";
+  context.fillRect(31, 12, 2, 28);
+}
+
+// D-45c: two tall panes, not a full-height wall of four small squares.
+function drawGlassWindow(context) {
+  drawWindowFrame(context);
+  context.fillStyle = "#536f6c";
+  context.fillRect(8, 12, 23, 28);
+  context.fillStyle = "#4d6866";
+  context.fillRect(33, 12, 23, 28);
+  context.fillStyle = "#77908a";
+  context.fillRect(10, 14, 1, 23);
+  context.fillRect(35, 14, 1, 23);
+  context.fillStyle = "#3b5352";
+  context.fillRect(31, 12, 2, 28);
+}
+
+// D-45c: low-contrast speckles suggest painted plaster without a tiled noise
+// effect. The canvas is generated once, outside the ticker.
+function drawPlasterGrain(context) {
+  context.save();
+  context.globalAlpha = 0.16;
+  for (let y = 2; y < 46; y += 2) {
+    for (let x = 0; x < wallTextureSize; x += 2) {
+      const hash = getCellHash(x, y);
+      if (hash % 11 === 0) {
+        context.fillStyle = hash % 2 === 0 ? "#edf0e9" : "#536467";
+        context.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+  context.restore();
+}
+
+// D-45c: a few faded marks gather near the lower plaster, not across the wall.
+function drawPlasterWear(context) {
+  context.save();
+  context.globalAlpha = 0.12;
+  for (let x = 2; x < wallTextureSize; x += 4) {
+    const hash = getCellHash(x, 47);
+    if (hash % 7 === 0) {
+      context.fillStyle = hash % 2 === 0 ? "#e1e4dc" : "#667578";
+      context.fillRect(x, 44 + (hash % 3), 2, 1);
+    }
+  }
+  context.restore();
 }
 
 // D-28c (Lode's floor casting): the eye is half a wall above the floor, so a
@@ -617,9 +710,83 @@ function updateFloorCasting(surface, camera, enabled) {
   if (enabled) drawFloorCasting(surface, camera);
 }
 
-// D-28b: the texture variant of a wall cell, stable for any cell
-function getWallVariant(mapX, mapY) {
-  return getCellHash(mapX, mapY) % 3;
+// D-45c: windows belong to a room facade, not to arbitrary wall cells.
+function getWallVariant(mapX, mapY, side = 0) {
+  const room = getWindowRoomAtWall(mapX, mapY, side);
+  if (!room) {
+    return 0;
+  }
+
+  const windows = getRoomWindowCells(room);
+  const window = windows.find((candidate) => candidate.x === mapX && candidate.y === mapY);
+  if (!window) {
+    return 0;
+  }
+  return getCellHash(window.x, window.y) % 3 === 0 ? 1 : 2;
+}
+
+// TDD 4.2 / D-45c: room bounds decide which wall cells can hold windows.
+function getWindowRoomAtWall(mapX, mapY, side) {
+  const cx = Math.floor(mapX / chunkSize);
+  const cy = Math.floor(mapY / chunkSize);
+  const rooms = roomsByChunk.get(getChunkKey(cx, cy)) || [];
+  return rooms.find((room) => {
+    if (side === 0) {
+      return (mapX === room.x - 1 || mapX === room.x + room.width) &&
+        mapY > room.y && mapY < room.y + room.height - 1;
+    }
+    return (mapY === room.y - 1 || mapY === room.y + room.height) &&
+      mapX > room.x && mapX < room.x + room.width - 1;
+  }) || null;
+}
+
+// D-45c: one selected facade per room, with at most two separated windows.
+function getRoomWindowCells(room) {
+  const roomHash = getCellHash(room.x, room.y);
+  const sideStart = roomHash % 4;
+  let candidates = [];
+  for (let sideOffset = 0; sideOffset < 4; sideOffset += 1) {
+    const facade = (sideStart + sideOffset) % 4;
+    candidates = getRoomFacadeCandidates(room, facade);
+    if (candidates.length > 0) {
+      break;
+    }
+  }
+  if (candidates.length === 0) {
+    return [];
+  }
+
+  const start = getCellHash(room.x + room.width, room.y + room.height) % candidates.length;
+  const ordered = candidates.slice(start).concat(candidates.slice(0, start));
+  const windowCount = Math.min(2, ordered.length);
+  const selected = [];
+  for (const candidate of ordered) {
+    if (selected.every((window) =>
+      Math.abs(window.x - candidate.x) + Math.abs(window.y - candidate.y) > 1)) {
+      selected.push(candidate);
+    }
+    if (selected.length === windowCount) {
+      break;
+    }
+  }
+  return selected;
+}
+
+// Facades: north, south, west, east. Skip corners and any corridor opening.
+function getRoomFacadeCandidates(room, facade) {
+  const candidates = [];
+  if (facade < 2) {
+    const y = facade === 0 ? room.y - 1 : room.y + room.height;
+    for (let x = room.x + 1; x < room.x + room.width - 1; x += 1) {
+      if (getCell(x, y) === 1) candidates.push({ x, y });
+    }
+  } else {
+    const x = facade === 2 ? room.x - 1 : room.x + room.width;
+    for (let y = room.y + 1; y < room.y + room.height - 1; y += 1) {
+      if (getCell(x, y) === 1) candidates.push({ x, y });
+    }
+  }
+  return candidates;
 }
 
 // D-09: one texture per texture column, sliced out of the hidden canvas so a
@@ -815,11 +982,11 @@ function drawTexturedWalls(graphics, camera, wallStrips) {
     const distance = getProjectionDistance(camera, x, ray.perpWallDist);
     const lineHeight = Math.min(screenHeight / distance, wallSpriteMaxHeight);
     const wallMiddleY = getScreenYAtHeight(0.5, distance, camera);
-    sprite.texture = wallTextureColumns[getWallVariant(ray.mapX, ray.mapY)][getWallTextureX(camera, x, ray)];
+    sprite.texture = wallTextureColumns[getWallVariant(ray.mapX, ray.mapY, ray.side)][getWallTextureX(camera, x, ray)];
     sprite.position.set(x, wallMiddleY - lineHeight / 2);
     sprite.width = stripWidth;
     sprite.height = lineHeight;
-    sprite.tint = getWallStripColor(camera, x, ray);
+    sprite.tint = getWallTextureTint(camera, x, ray);
     sprite.visible = true;
   }
 
