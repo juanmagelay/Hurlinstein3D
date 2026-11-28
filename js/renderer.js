@@ -230,6 +230,12 @@ function createWallTextureCanvas(variant = 0) {
     drawRoomSign(context, "LAB");
   } else if (variant === 8) {
     drawRoomSign(context, "OFICINA");
+  } else if (variant === 9) {
+    drawMirroredRoomSign(context, "AULA");
+  } else if (variant === 10) {
+    drawMirroredRoomSign(context, "LAB");
+  } else if (variant === 11) {
+    drawMirroredRoomSign(context, "OFICINA");
   }
 
   return canvas;
@@ -307,6 +313,15 @@ function drawRoomSign(context, label) {
   context.fillText("O", 20, 35);
   context.fillText("E", 44, 35);
   context.fillText("S", 32, 42);
+}
+
+// D-48: the wall texture X mapping flips room-facing signs, so pre-flip their canvas.
+function drawMirroredRoomSign(context, label) {
+  context.save();
+  context.translate(wallTextureSize, 0);
+  context.scale(-1, 1);
+  drawRoomSign(context, label);
+  context.restore();
 }
 
 // D-45c: the wall base stays visible above, below and beside every window.
@@ -908,8 +923,8 @@ function getRoomSignCells(
   props = getRoomPropCells(room, windows),
 ) {
   const signVariants = { classroom: 6, laboratory: 7, office: 8 };
-  const variant = signVariants[room.archetype];
-  if (!variant) {
+  const labelVariant = signVariants[room.archetype];
+  if (!labelVariant) {
     return [];
   }
 
@@ -934,7 +949,7 @@ function getRoomSignCells(
         continue;
       }
       const index = getCellHash(room.x + room.width, room.y + room.height) % candidates.length;
-      return [{ ...candidates[index], variant }];
+      return [{ ...candidates[index], variant: labelVariant + 3 }];
     }
   }
   return [];
@@ -1012,7 +1027,7 @@ function initWallTextures() {
   if (wallTextureColumns) {
     return;
   }
-  wallTextureColumns = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((variant) =>
+  wallTextureColumns = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((variant) =>
     sliceTextureColumns(createWallTextureCanvas(variant), wallTextureSize, wallTextureSize));
 }
 

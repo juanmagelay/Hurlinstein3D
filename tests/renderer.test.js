@@ -499,9 +499,9 @@ test("D-48 room signs are deterministic and use a facade separate from windows a
       const props = getRoomPropCells(room);
       const windows = getRoomWindowCells(room);
       assert.equal(signs.length, 1);
-      assert.equal(signs[0].variant, index + 6);
+      assert.equal(signs[0].variant, index + 9);
       assert.equal(getWallVariant(signs[0].x, signs[0].y,
-        signs[0].x === room.x - 1 || signs[0].x === room.x + room.width ? 0 : 1), index + 6);
+        signs[0].x === room.x - 1 || signs[0].x === room.x + room.width ? 0 : 1), index + 9);
       for (const occupied of [...Array.from(props), ...Array.from(windows)]) {
         assert.notDeepEqual({ x: signs[0].x, y: signs[0].y }, occupied);
         assert.notEqual(getRoomFacadeForWall(room, signs[0].x, signs[0].y),
@@ -681,6 +681,30 @@ test("D-48 room plaques identify the archetype and show only the four immediate 
     assert.ok(draws[index].fills.some((fill) => fill.color === "#e0e3d4"));
     assert.ok(draws[index].text[0].font === "bold 9px monospace");
   }
+});
+
+test("D-48 sign texture pre-flips the canvas for the raycaster's horizontal texture flip", () => {
+  const result = JSON.parse(getGlobal(`
+    (function () {
+      const transforms = [];
+      const context = {
+        save: function () { transforms.push("save"); },
+        translate: function (x, y) { transforms.push(["translate", x, y]); },
+        scale: function (x, y) { transforms.push(["scale", x, y]); },
+        restore: function () { transforms.push("restore"); },
+        fillRect: function () {},
+        fillText: function () {}
+      };
+      drawMirroredRoomSign(context, "AULA");
+      return JSON.stringify(transforms);
+    })()
+  `));
+  assert.deepEqual(result, [
+    "save",
+    ["translate", getGlobal("wallTextureSize"), 0],
+    ["scale", -1, 1],
+    "restore",
+  ]);
 });
 
 // Stands in for a PIXI.Graphics and records what drawWalls asks it to draw
