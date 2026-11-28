@@ -252,6 +252,12 @@ function getCellHash(cellX, cellY) {
   return (Math.imul(cellX, 73856093) ^ Math.imul(cellY, 19349663)) >>> 0;
 }
 
+// D-45b: a small grain pattern is built once and reused by every floor sample.
+const floorGrainPattern = new Int8Array(floorGrainSize * floorGrainSize);
+for (let index = 0; index < floorGrainPattern.length; index++) {
+  floorGrainPattern[index] = (getCellHash(index, floorGrainSize) % 5) - 2;
+}
+
 // D-28d: about one lamp in five flickers, picked by the hash of its cell, so
 // the same lamp always flickers.
 function isFlickeringLamp(light) {
@@ -399,21 +405,35 @@ function getStainTexelIndex(shape, u, v) {
   return texY * stainTextureWidth + texX;
 }
 
-// D-28c / D-28d: the color of one floor or ceiling sample as 0xRRGGBB, like
-// shadeColor, so drawing a pixel creates no object. Each cell is a light tile
-// with a dark joint along two of its edges. With lighting on, the room lights
-// shade it, like the walls (D-10); with lighting off, the distance bands do
-// (D-01). On the ceiling, the fluorescent lamp of each room light is a bright
-// panel; a flickering lamp dims it.
+// D-28c / D-28d / D-45b: the color of one floor or ceiling sample as 0xRRGGBB.
+// Floor tiles are half a cell wide, with subtle deterministic tone and grain.
+// The ceiling keeps its existing panel grid. Lighting or distance bands shade
+// both surfaces, and a ceiling lamp adds its bright panel.
 function getFloorTextureColor(worldX, worldY, isCeiling, rowDistance, lights) {
-  const u = worldX - Math.floor(worldX);
-  const v = worldY - Math.floor(worldY);
-  const isJoint = u < 0.035 || v < 0.035;
   let value;
   if (isCeiling) {
+    const u = worldX - Math.floor(worldX);
+    const v = worldY - Math.floor(worldY);
+    const isJoint = u < 0.035 || v < 0.035;
     value = isJoint ? 82 : 177;
   } else {
-    value = isJoint ? 36 : 166;
+    const scaledX = worldX * floorTilesPerCell;
+    const scaledY = worldY * floorTilesPerCell;
+    const tileX = Math.floor(scaledX);
+    const tileY = Math.floor(scaledY);
+    const tileU = scaledX - tileX;
+    const tileV = scaledY - tileY;
+    const isJoint = tileU < floorJointWidth || tileV < floorJointWidth;
+    if (isJoint) {
+      value = floorJointValue;
+    } else {
+      const tileHash = getCellHash(tileX, tileY);
+      const grainX = (Math.floor(tileU * floorGrainSize) + (tileHash % floorGrainSize)) % floorGrainSize;
+      const grainY = (Math.floor(tileV * floorGrainSize) + ((tileHash >>> 3) % floorGrainSize)) % floorGrainSize;
+      const grain = floorGrainPattern[grainY * floorGrainSize + grainX];
+      const variation = (tileHash % (floorTileVariation * 2 + 1)) - floorTileVariation;
+      value = floorTileValue + variation + grain;
+    }
   }
   if (useLighting) {
     value = Math.floor(value * getFloorLight(worldX, worldY, lights));

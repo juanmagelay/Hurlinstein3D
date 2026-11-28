@@ -60,6 +60,13 @@ function getGameFrameSize(windowWidth, windowHeight, canvasWidth) {
 // TDD 1.3: flat colors, from the demo palette
 const ceilingColor = 0x111b28;
 const floorColor = 0x172333;
+// D-45b: two restrained tile units per world cell, with lighter grout
+const floorTilesPerCell = 2;
+const floorJointWidth = 0.035;
+const floorTileValue = 160;
+const floorJointValue = 92;
+const floorTileVariation = 5;
+const floorGrainSize = 8;
 // D-02: muted wall colors are assigned deterministically by chunk coordinate
 const wallPalette = [0x4a6fa5, 0x4d8b84, 0xa77845, 0x7b5b98];
 const side1Brightness = 0.65;

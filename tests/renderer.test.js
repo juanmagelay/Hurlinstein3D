@@ -198,11 +198,30 @@ test("D-28d with lighting on, the room light shades the floor like the walls", (
   assert.equal(getFloorTextureColor(2.6, 3.6, false, 20, [light]), underLight);
 });
 
-test("D-28d a tile joint is darker than the tile, and the color stays one 0xRRGGBB number", () => {
-  const tile = getFloorTextureColor(2.5, 3.5, false, 1, []);
-  const joint = getFloorTextureColor(2.01, 3.5, false, 1, []);
+test("D-45b floor grout is thin and lighter than the tile", () => {
+  const tile = getFloorTextureColor(2.25, 3.25, false, 1, []);
+  const joint = getFloorTextureColor(2.505, 3.25, false, 1, []);
   assert.ok(getRed(joint) < getRed(tile));
   assert.ok(Number.isInteger(tile) && tile >= 0 && tile <= 0xffffff);
+});
+
+test("D-45b half-cell floor tiles have stable variation, including at negative coordinates", () => {
+  getGlobal("useLighting = false");
+  try {
+    const negativeTile = getFloorTextureColor(-0.25, -0.25, false, 1, []);
+    const colors = [];
+    for (let tileX = -4; tileX < 4; tileX++) {
+      colors.push(getFloorTextureColor(tileX + 0.25, 0.25, false, 1, []));
+    }
+    assert.ok(new Set(colors).size > 1);
+    assert.equal(getFloorTextureColor(-0.25, -0.25, false, 1, []), negativeTile);
+    assert.notEqual(
+      getFloorTextureColor(2.25, 3.25, false, 1, []),
+      getFloorTextureColor(2.75, 3.25, false, 1, []),
+    );
+  } finally {
+    getGlobal("useLighting = true");
+  }
 });
 
 // D-28d: lamps at the center of cells in a 40 by 40 area, negatives included
