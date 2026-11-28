@@ -15,6 +15,7 @@ de mazmorras por chunks
 Hurlingham, provincia de Buenos Aires, 29 de septiembre de 2026  
 Actualizado el 13 de octubre de 2026 (feedback profesor)  
 Actualizado el 26 de noviembre de 2026 (feedback profesor y alcance deseable)
+Actualizado el 28 de noviembre de 2026 (dirección de materiales y legibilidad visual)
 
 # 1. Introducción
 ## 1.1 Contexto y consigna
@@ -150,9 +151,13 @@ Suma dos acciones más: recargar la munición y hacer aparecer al jefe. Si el je
 ### 2.3.6 Dirección de arte: UNAHUR de noche
 La mazmorra toma como referencia los edificios de la Universidad Nacional de Hurlingham, imaginados de noche. Todas las texturas se dibujan por código en canvas ocultos (6.2): las fotos de los edificios sirvieron solo de referencia y ninguna entra al proyecto.
 
-- **Paredes**: tres texturas. Revoque blanco con una franja verde y celeste cerca del piso, una banda de ventanas cubierta por celosías negras horizontales y paños vidriados altos entre marcos. Cada celda de pared elige la suya con un número pseudoaleatorio calculado a partir de sus coordenadas, así la misma pared se ve siempre igual, también en coordenadas negativas. El color del chunk y el sombreado las tiñen.
+La dirección visual busca que el escenario se reconozca como un edificio institucional cuidado, visto de noche y con una presentación retro. La materialidad puede tener desgaste sutil, pero no debe parecer una ruina ni buscar el fotorealismo. Las superficies, las luces y las sombras conservan suficiente contraste para orientar al jugador y distinguir enemigos, manchas de sangre y elementos del HUD. El detalle de textura no debe competir con esas señales ni acumular patrones que el filtro CRT vuelva confusos.
 
-- **Piso y cielorraso**: baldosas claras con juntas oscuras abajo y paneles blancos en grilla arriba, alineados a la grilla del mundo, así se deslizan bajo el jugador cuando camina y giran con la cámara. Se dibujan con floor casting (6.5).
+- **Paredes**: tres texturas: revoque con franjas institucionales verdes y celestes cerca del piso, una banda de ventanas cubierta por celosías horizontales y paños vidriados altos entre marcos. Cada celda elige la suya de forma determinista a partir de sus coordenadas, también en coordenadas negativas. El revoque conserva una base clara y neutra bajo el tinte del chunk y el sombreado, y un zócalo angosto separa la pared del piso. Las celosías se leen como lamas y los paños vidriados como paneles enmarcados, mediante bordes y variaciones de tono discretas; no se simulan transparencia ni reflejos realistas. El grano y el desgaste son sutiles y localizados, no grietas o suciedad uniforme por toda la superficie.
+
+- **Piso**: baldosas claras de escala legible en perspectiva, con juntas finas y oscuras pero no negras. Puede haber variaciones suaves entre baldosas y grano fino para sugerir cerámica o piedra de uso institucional. Las marcas de desgaste son escasas y discretas para no competir con las manchas de sangre. Las baldosas se alinean a la grilla del mundo, así se deslizan bajo el jugador cuando camina y giran con la cámara.
+
+- **Cielorraso**: paneles suspendidos de acabado mate, con tono y trama distintos del piso y perfilería fina. Las luminarias fluorescentes tienen un marco y un difusor claro; conservan la ubicación, iluminación y parpadeo descritos abajo. Su detalle debe leerse a la resolución de juego sin convertir todo el cielorraso en una superficie brillante.
 
 - **Luz**: la luz ambiente es baja y cada sala tiene una luz en su centro. Cada luz ilumina las paredes que la miran, con una intensidad que baja con la distancia, y un rayo de sombra, que es el mismo DDA del capítulo 3, decide si otra pared la tapa. También ilumina el piso y el cielorraso a su alrededor, con la misma caída y sin rayo de sombra, que costaría un rayo por píxel. En el cielorraso, cada luz se ve como una luminaria fluorescente, un panel claro sobre su celda. Una de cada cinco luminarias parpadea: cada cuatro segundos se atenúa dos veces, y con ella su luz sobre las paredes. La elección depende de la posición de la luminaria, así la misma parpadea siempre.
 
@@ -447,6 +452,7 @@ Las fases están ordenadas para que siempre haya algo jugable y para que un retr
 | Ojo de pez                            | Las paredes se curvan hacia los bordes de la pantalla                                                | Usar la distancia perpendicular al plano de cámara, no la euclídea                                                                                |
 | Caída de rendimiento                  | Los FPS bajan al agrandar el canvas                                                                  | Ancho de franja configurable, que también fija la resolución del piso y el cielorraso, franjas agrupadas por color en un fill(), objetos Pixi creados fuera del ticker, clave numérica en el Map de chunks |
 | Deformación al mirar arriba o abajo  | Las paredes de los bordes parecen estirarse y la vista marea al caminar                              | Mirada limitada a un 30 % del alto de la pantalla (3.4), balanceo chico, y las dos se pueden apagar desde el panel (2.3.5)                          |
+| Materiales confusos o poco legibles    | Piso y cielorraso parecen la misma grilla, las juntas dominan, o las paredes oscuras pierden sus detalles | Comparar sala y pasillo, cerca y lejos, con el CRT activado y desactivado; ajustar contraste y detalle sin perder la atmósfera nocturna ni la lectura de enemigos, sangre y HUD (2.3.6) |
 | Alcance inflado                       | Llegar a la entrega con dos sistemas a medias                                                        | Cerrar cada fase antes de empezar la siguiente y tratar el capítulo 2.3 como opcional                                                             |
 
 ## 7.3 Criterios de éxito

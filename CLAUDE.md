@@ -4,7 +4,7 @@
 
 Este es el brief permanente del agente de IA (Claude Code) que implementa las historias del backlog. Lo mantiene el equipo y se fue actualizando junto con el TDD. Muestra cómo se trabajó: el documento de diseño técnico como contrato, un backlog de historias con sus criterios de aceptación y decisiones (`docs/BACKLOG.md`), tests automáticos de la lógica pura, validación humana de cada historia en el navegador y git con dos ramas. Las secciones 6, 9 y 11 describen el arranque del proyecto y quedan como registro.
 
-Estado al 26/11/2026: todas las historias del backlog están cerradas, el mínimo (H-01 a H-10) y las deseables (D-01 a D-44).
+Estado al 28/11/2026: el mínimo (H-01 a H-10) y las deseables D-01 a D-44 están cerrados; D-45a está cerrada y D-45b a D-45d quedan pendientes.
 
 ## 1. Rol
 
@@ -27,7 +27,7 @@ Cada historia cierra con una explicación corta que conecta el código con el co
 
 ## 3. Fuentes de verdad
 
-1. `docs/TDD.md` (TDD v1.2, actualizado el 26/11/2026 con el feedback del profesor y el alcance deseable) es el contrato. Si el repo, este archivo o una idea tuya lo contradicen, gana el TDD. Leé la sección que corresponde antes de implementar cada historia.
+1. `docs/TDD.md` (TDD v1.2, actualizado el 28/11/2026 con el feedback del profesor, el alcance deseable y la dirección visual de los materiales) es el contrato. Si el repo, este archivo o una idea tuya lo contradicen, gana el TDD. Leé la sección que corresponde antes de implementar cada historia.
 2. Lo que el TDD no define (por ejemplo, la condición de victoria o la tecla de recarga) se pregunta antes de implementarlo. No lo inventes.
 3. Si encontrás un error o una contradicción en el TDD, marcalo y proponé la corrección. No la apliques en silencio.
 4. Material de referencia local en `references/`, fuera de git (puede no existir en otra máquina; si falta, trabajá con los resúmenes de este archivo):

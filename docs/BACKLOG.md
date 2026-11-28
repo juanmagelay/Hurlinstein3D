@@ -1,10 +1,10 @@
 # Backlog
 
-Source of truth: `docs/TDD.md` (TDD v1.2, updated on 2026-11-26). Work follows the story cycle in `CLAUDE.md` section 10. IDs are stable: a story that grows is split with suffixes (H-05a, H-05b) and a new story takes the next free number.
+Source of truth: `docs/TDD.md` (TDD v1.2, updated on 2026-11-28). Work follows the story cycle in `CLAUDE.md` section 10. IDs are stable: a story that grows is split with suffixes (H-05a, H-05b) and a new story takes the next free number.
 
 Branches: every story is committed on `develop`, and once validated `develop` is merged into `main` (fast forward). `main` never gets direct commits. Details in `CLAUDE.md` section 10.3.
 
-Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music).
+Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d.
 
 | ID | Story | Priority | TDD phase | Depends on | Status |
 |---|---|---|---|---|---|
@@ -170,6 +170,10 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-41f | Enemy sounds by distance and side, with the dot product of the presentation (optional) | P3 | 4 | D-41d | done |
 | D-43 | Sync the README, the TDD, the credits screen and the asset licenses with the finished game | P1 | 4 | D-41f | done |
 | D-44 | `CLAUDE.md` as a public record of the development process | P2 | 4 | D-43 | done |
+| D-45a | Specify the material and readability pass in the TDD | P1 | 4 | D-28b, D-28c, D-28d, D-29b | done |
+| D-45b | Make the floor read as worn institutional tile | P1 | 4 | D-45a | pending |
+| D-45c | Improve plaster, louver and glass wall materials | P1 | 4 | D-45a | pending |
+| D-45d | Make the ceiling read as suspended panels with fluorescent fixtures | P1 | 4 | D-45a | pending |
 
 ## Backlog review (2026-11-20)
 
@@ -2597,6 +2601,76 @@ Decisions:
 - A search of the tracked files, the binary assets and the whole git history found no personal account names or work email addresses.
 - The professor's name stays: the README, the TDD and the credits screen already show it.
 - Tests: 358, unchanged.
+
+## Visual material review (2026-11-28)
+
+Juanma shared three gameplay screenshots to guide a refinement of the floor, walls and ceiling while keeping the retro UNAHUR-at-night identity.
+
+Diagnosis from the screenshots:
+- The floor joints are nearly black and dominate the image, making the tiles read as oversized plates or a debug grid.
+- The ceiling and floor use similarly strong grid lines, so they read as the same material in opposite directions.
+- In corridors, walls become almost black; louvered windows read as ribbed blocks, and the plaster accents are hard to distinguish.
+- The CRT scanlines add another strong repeated pattern and should be checked after the materials, not compensated for by adding excessive texture.
+- The target is a believable, maintained institutional building at night, not a ruined building or photorealism. Keep the retro style, dark atmosphere, combat readability and existing world geometry.
+
+## D-45a: Specify the material and readability pass in the TDD
+
+Acceptance criteria:
+- TDD 2.3.6 describes the refined floor, wall and ceiling materials, the intended restrained wear, and the requirement to preserve gameplay readability and the retro UNAHUR-at-night direction.
+- TDD 7.2 adds manual checks for the materials with CRT on and off, in a room and a corridor, near and at a distance.
+- The TDD date and status references in `CLAUDE.md` and this backlog match the updated design and story state.
+- No rendering implementation changes in this story.
+
+Files: `docs/TDD.md`, `docs/BACKLOG.md`, `CLAUDE.md`.
+
+Decisions:
+- Avoid all-over cracks, heavy dirt and realistic reflections. The building should look used and maintained, not abandoned.
+- Keep material variation subtle; blood, enemies, HUD and lighting cues must remain the strongest gameplay signals.
+- TDD 2.3.6 records the target for plaster, floor, ceiling, louvers and glass; TDD 7.2 records the visual readability check across surface, distance and CRT states.
+- `CLAUDE.md` and the backlog header now point to the updated TDD and show the remaining D-45 stories.
+- No JavaScript or rendering code changed. Tests were not run because this story only updates project documentation.
+
+## D-45b: Make the floor read as worn institutional tile
+
+Acceptance criteria:
+- Reduce the near-black floor joint contrast and make the joints visually thinner.
+- Compare the current tile scale with a subdivision of each world cell into smaller tiles, then keep the version that reads clearly in perspective without changing collision or world geometry.
+- Add restrained per-tile tone variation and fine surface grain; do not compete with blood stains.
+- Check the result in a room and a corridor, at different distances, with CRT enabled and disabled.
+
+Files: `js/renderer.js`, `js/config.js`.
+
+Decisions:
+- Texture data is precomputed or otherwise reused; do not add complex per-pixel noise work to the per-frame floor casting loop.
+- Keep floor casting, lighting, distance cutoff and stain projection behavior intact.
+
+## D-45c: Improve plaster, louver and glass wall materials
+
+Acceptance criteria:
+- Plaster remains visibly light and neutral under chunk tint and lighting; the green and light-blue institutional accents remain identifiable.
+- Add subtle plaster grain and restrained localized wear, with a narrow baseboard separating wall and floor.
+- Louvers read as window slats with discernible edges; glass reads as framed panes with restrained static highlights, without implementing transparency or reflections.
+- Preserve deterministic material selection for a given world cell, including negative coordinates.
+- Check close and distant walls, both faces, with CRT on and off; corridor materials remain legible without flattening the night lighting.
+
+Files: `js/renderer.js`, `js/config.js`.
+
+Decisions:
+- Avoid arbitrary high-contrast damage and do not increase texture resolution merely for its own sake.
+- Adjust the texture tinting only as needed to preserve the material's identity; do not remove chunk color variation from flat-color mode.
+
+## D-45d: Make the ceiling read as suspended panels with fluorescent fixtures
+
+Acceptance criteria:
+- Ceiling panels are visually distinct from floor tiles through material tone, finer joints and restrained surface variation.
+- Room lights read as fluorescent fixtures with a frame and a simple diffuser or tube detail, while retaining the existing light placement and flicker.
+- Check the ceiling in a room and corridor with CRT on and off; its pattern does not overpower the walls or HUD.
+
+Files: `js/renderer.js`.
+
+Decisions:
+- Use the existing floor-casting surface and lighting path; do not add geometry or alter camera projection.
+- Keep fixture detail legible at gameplay resolution and avoid brightening the entire ceiling to achieve it.
 
 ## Desirables
 
