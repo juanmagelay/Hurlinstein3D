@@ -654,9 +654,10 @@ test("D-47 procedural room props stay inside the wall and above the accent bands
   }
 });
 
-test("D-48 room plaques identify the archetype and the side of their actual facade", () => {
+test("D-48 room plaques point from each facade toward the room interior", () => {
   const labels = ["AULA", "LAB", "OFICINA"];
-  const directions = ["NORTE", "SUR", "OESTE", "ESTE"];
+  const directions = ["SUR", "NORTE", "ESTE", "OESTE"];
+  assert.deepEqual(Array.from(getGlobal("roomSignDirectionLabels")), directions);
   for (const label of labels) {
     for (const direction of directions) {
       const draw = JSON.parse(getGlobal(`

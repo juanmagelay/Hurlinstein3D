@@ -294,9 +294,9 @@ function drawOfficeProp(context) {
   context.fillRect(14, 40, 36, 2);
 }
 
-// D-48: the plaque names the room and the cardinal side of its actual facade.
+// D-48: direction names point from the wall toward the room interior.
 const roomSignArchetypeLabels = ["AULA", "LAB", "OFICINA"];
-const roomSignDirectionLabels = ["NORTE", "SUR", "OESTE", "ESTE"];
+const roomSignDirectionLabels = ["SUR", "NORTE", "ESTE", "OESTE"];
 const roomSignArchetypeIndexes = { classroom: 0, laboratory: 1, office: 2 };
 
 function drawRoomSign(context, label, direction) {

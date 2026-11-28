@@ -2750,9 +2750,9 @@ Files: `js/renderer.js`, `js/world.js`, tests.
 
 Decisions:
 - Room numbers and labels are decorative identifiers, not a quest objective or guaranteed navigation system.
-- Use a fixed archetype label (AULA, LAB or OFICINA) and one direction word matching the wall facade (NORTE, SUR, OESTE or ESTE). Do not show a compass rose on a wall where its north marker can be misread.
+- Use a fixed archetype label (AULA, LAB or OFICINA) and one direction word pointing from the plaque toward the room interior. Do not show a compass rose on a wall where its north marker can be misread.
 - Use a high-contrast 52 by 39 texel plaque with 9 px bold text, between y=8 and y=47, so it stays above the wall accent bands and remains readable with CRT.
-- A plaque's direction is derived from its actual room facade. The generated chunk connects all four facades to their corresponding exits.
+- A plaque's direction points inward, opposite the cardinal side of its wall facade. For example, a plaque on the south wall points north into the room.
 - Pre-flip sign canvases because the DDA texture-coordinate mapping flips the horizontal texture axis on the room-facing wall.
 - Prefer a sign facade separate from windows and props; if corridor openings leave no such wall, use another free wall cell. Omit the plaque rather than cover a window or prop when no safe cell exists.
 - Cache each room's window, prop and sign placement in a WeakMap so wall strips do not repeat the placement search every frame.
