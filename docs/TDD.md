@@ -266,7 +266,9 @@ El mundo se divide en **chunks de 16 por 16 celdas**. Cada chunk es un bloque de
 
 4.  Cada puerta se une a la sala con un corredor de tres tramos rectos: sale de la puerta hacia adentro del chunk, dobla en una fila o columna sorteada entre el borde y la sala hasta alinearse con el centro de la sala, y entra derecho.
 
-5.  El chunk terminado se guarda en el Map de chunks con una clave numérica única, calculada a partir de cx y cy (sección 6.8).
+5.  A cada sala se le asigna un arquetipo determinista entre aula, laboratorio y oficina, después de terminar la geometría. El dato queda separado de la forma de la sala y disponible junto con sus límites.
+
+6.  El chunk terminado se guarda en el Map de chunks con una clave numérica única, calculada a partir de cx y cy (sección 6.8).
 
 ![Figura 1: nueve chunks generados](img/figura-1-chunks.png)
 
@@ -283,6 +285,8 @@ Volver a una zona ya recorrida muestra exactamente el mismo mapa. Lo garantizan 
 La memoria alcanza de sobra. Cada chunk ocupa 256 bytes, un Uint8Array de 16 por 16, y con el costo de la entrada en el Map quedan unos 350 bytes por chunk. Diez mil chunks entran en pocos megabytes, y diez mil chunks son un área de 100 por 100 chunks, es decir 1.600 por 1.600 celdas: mucho más de lo que un jugador recorre caminando en una sesión.
 
 Cada mundo tiene una semilla, un entero de 32 bits elegido al azar al empezar la partida o escrito en el panel de administración (2.3.5). Un generador pseudoaleatorio chico, mulberry32, convierte una semilla en una secuencia de números entre 0 y 1, siempre la misma para la misma semilla, y el generador de chunks la usa en lugar de Math.random. Cada número sale de unas pocas operaciones con enteros.
+
+El arquetipo de cada sala se elige con la misma secuencia propia del chunk, después de tallar las salas y los corredores. Así la identidad no altera el trazado ni depende del orden de exploración. Las salas y sus arquetipos se conservan en el registro del chunk durante la sesión.
 
 Los chunks se generan en el orden en que el jugador los explora. Con una sola secuencia para todo el mundo, el chunk (1, 0) saldría distinto según el jugador fuera primero al este o al oeste, porque cada chunk generado antes consume números de la secuencia. Por eso cada chunk arranca su propia secuencia, con una semilla que mezcla la semilla del mundo con la clave de Cantor del chunk (6.8). El resultado: la misma semilla da el mismo mundo en cualquier orden de exploración, y dos computadoras con la misma semilla ven la misma mazmorra, como pasa en Minecraft. La ubicación inicial de los enemigos y sus patrullas usan otra secuencia, creada con la semilla del mundo, así una partida con la misma semilla también arranca con los enemigos en las mismas celdas.
 

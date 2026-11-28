@@ -47,6 +47,12 @@ function getChunkCells(cx, cy) {
   return generatedChunks.get(key);
 }
 
+// D-46: room metadata is generated and cached with its chunk.
+function getRoomsForChunk(cx, cy) {
+  getChunkCells(cx, cy);
+  return roomsByChunk.get(getChunkKey(cx, cy));
+}
+
 // D-10: a light sits at the center of every room of the chunk, in world cells.
 function createChunkLights(chunk, cx, cy) {
   return getChunkRooms(chunk, cx, cy).map((room) => ({
@@ -60,11 +66,12 @@ function createChunkLights(chunk, cx, cy) {
 // D-11: the main room and, in half of the chunks, the second one, in world cells
 function getChunkRooms(chunk, cx, cy) {
   const rooms = chunk.secondRoom ? [chunk.room, chunk.secondRoom] : [chunk.room];
-  return rooms.map((room) => ({
+  return rooms.map((room, index) => ({
     x: cx * chunkSize + room.x,
     y: cy * chunkSize + room.y,
     width: room.width,
     height: room.height,
+    archetype: chunk.roomArchetypes[index],
   }));
 }
 

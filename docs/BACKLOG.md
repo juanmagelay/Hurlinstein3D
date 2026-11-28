@@ -174,6 +174,20 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-45b | Make the floor read as worn institutional tile | P1 | 4 | D-45a | done |
 | D-45c | Improve plaster, louver and glass wall materials | P1 | 4 | D-45a | done |
 | D-45d | Make the ceiling read as suspended panels with fluorescent fixtures | P1 | 4 | D-45a | done |
+| D-46 | Give generated rooms deterministic archetypes | P1 | 4 | D-11, D-38 | done |
+| D-47 | Add non-blocking, archetype-specific room props | P2 | 4 | D-46, D-45c | pending |
+| D-48 | Add room labels and navigational signage | P2 | 4 | D-46, D-47 | pending |
+| D-49 | Generate occasional landmark rooms | P3 | 4 | D-46, D-11 | pending |
+| D-50 | Vary room lighting by archetype | P2 | 4 | D-46, D-45d | pending |
+| D-51 | Add subtle ambient audio by room archetype | P3 | 4 | D-46, D-41b | pending |
+| D-52 | Remember the player's last seen position | P1 | 4 | D-05b | pending |
+| D-53 | Investigate the last seen position before returning to patrol | P1 | 4 | D-52 | pending |
+| D-54 | Give enemies multi-point patrol routes through rooms | P2 | 4 | D-46, D-05 | pending |
+| D-55 | Let enemies investigate nearby gunshots | P2 | 4 | D-52, D-13c, D-41b | pending |
+| D-56 | Add a vision cone and a readable detection delay | P2 | 4 | D-05b, D-52 | pending |
+| D-57 | Let alerted enemies share a bounded alert | P2 | 4 | D-53, D-55 | pending |
+| D-58 | Add local enemy navigation and prevent doorway deadlocks | P2 | 4 | D-53, D-27e | pending |
+| D-59 | Give the boss distinct behavior phases | P2 | 4 | D-19c, D-21c, D-53 | pending |
 
 ## Backlog review (2026-11-20)
 
@@ -2690,6 +2704,204 @@ Decisions:
 - Ceiling panels are 1 by 0.5 world cells, a longer format than the floor's half-cell squares, with narrow deterministic joints and restrained green-gray variation.
 - Each existing room light is drawn as a petroleum frame around a muted diffuser and a thin tube. The tube glow and its flicker use the existing lamp brightness, without moving lights or changing their wall, floor or ceiling illumination.
 - Juanma visually approved the ceiling panels and fixtures in the game.
+
+## D-46: Give generated rooms deterministic archetypes
+
+Acceptance criteria:
+- Every generated room, including a second room, receives a stable archetype such as classroom, laboratory or office.
+- Archetype selection is deterministic from the world seed and room identity, independent of exploration order, and remains stable for the session.
+- Room archetype metadata is available to rendering and enemy systems without changing room connectivity or collision geometry.
+- Tests cover repeatability, second rooms and negative chunk coordinates.
+
+Files: `js/mapgen.js`, `js/world.js`, tests.
+
+Decisions:
+- Start with three archetypes and keep their identity separate from room size and layout.
+- Use the existing chunk seed; do not introduce another random source.
+- Archetypes are assigned after room and corridor geometry is complete, so adding room identity does not change connectivity or existing layout.
+- The chunk cache stores world-space room bounds with their archetype; `getRoomsForChunk` exposes the metadata to later rendering and enemy stories.
+- Tests verify all three archetypes, metadata for second rooms, persistence and repeatable generation order across negative chunks.
+
+## D-47: Add non-blocking, archetype-specific room props
+
+Acceptance criteria:
+- Each archetype has a small, recognizable set of wall-mounted details, for example a chalkboard or bulletin board in a classroom and instrument panels in a laboratory.
+- Props are generated deterministically and fit the existing wall texture and raycasting pipeline.
+- Props do not create walkable openings, change collisions or obscure windows, frames or institutional wall bands.
+- Check close and distant walls with CRT on and off; props remain legible without competing with enemies or the HUD.
+
+Files: `js/renderer.js`, tests.
+
+Decisions:
+- Begin with wall-mounted decoration only; floor furniture and collision are out of scope.
+- Reuse procedural canvases and existing texture columns, with no external image files.
+
+## D-48: Add room labels and navigational signage
+
+Acceptance criteria:
+- Rooms can show deterministic labels or numbers that match their archetype and remain the same when revisited.
+- Direction signs identify only destinations that actually exist; they do not promise a route the generated chunk does not provide.
+- Signage is readable at gameplay distance and does not obscure the architectural wall materials.
+- Text or symbols are drawn procedurally and work from `file://`.
+
+Files: `js/renderer.js`, `js/world.js`, tests.
+
+Decisions:
+- Room numbers and labels are decorative identifiers, not a quest objective or guaranteed navigation system.
+- Decide the label vocabulary and minimum readable size during implementation review.
+
+## D-49: Generate occasional landmark rooms
+
+Acceptance criteria:
+- A small, deterministic share of chunks can contain one distinctive landmark room, such as a larger lecture room or library-like study space.
+- The room remains connected to the four chunk doors and any second room.
+- Landmark selection and layout repeat for the same seed and work in negative chunk coordinates.
+- Ordinary chunks remain the common case; landmark rooms do not create dead ends or disconnected corridors.
+
+Files: `js/mapgen.js`, `js/world.js`, tests.
+
+Decisions:
+- Treat this as a map-generation change, not just a wall texture variant.
+- Set the landmark frequency and minimum room dimensions before implementation; keep the default room generator unchanged otherwise.
+
+## D-50: Vary room lighting by archetype
+
+Acceptance criteria:
+- Existing room lights retain their positions and shadow behavior, while archetypes can vary fixture brightness or a restrained color tint.
+- Flicker remains deterministic and continues to affect both the visible fixture and its light contribution.
+- Lighting variation preserves readable walls, enemies, blood and HUD, and does not make corridors or rooms uniformly bright.
+- Tests cover archetype determinism and unchanged light positions; validate the result visually with CRT on and off.
+
+Files: `js/world.js`, `js/renderer.js`, tests.
+
+Decisions:
+- Keep one light per room; do not add dynamic lights or shadow rays.
+- Define the allowed tint and brightness range during implementation review.
+
+## D-51: Add subtle ambient audio by room archetype
+
+Acceptance criteria:
+- A room archetype may select a quiet ambient loop or bed that supports its identity without masking gameplay sounds or music.
+- Ambient audio starts and stops with the existing audio lifecycle and respects master, music and effects volume plus mute.
+- Moving between rooms does not stack duplicate loops; leaving the game or hiding the tab follows the existing audio behavior.
+- Missing or unsupported audio remains a silent, non-fatal fallback.
+
+Files: `js/audio.js`, `js/world.js`, `js/sound-sheet.js`, tests.
+
+Decisions:
+- This is ambience only; footsteps, shots, enemy cues and music keep their current mix.
+- Select licensed or original audio and set mix levels before implementation.
+
+## D-52: Remember the player's last seen position
+
+Acceptance criteria:
+- When an enemy loses line of sight, it stores the player's last visible world position.
+- The stored position updates only while the player is actually visible through the existing DDA check.
+- The memory is cleared on reset and does not change enemy placement, chunk identity or line-of-sight rules.
+- Tests cover visible updates, blocked sight and reset.
+
+Files: `js/enemies.js`, tests.
+
+Decisions:
+- Store the position in world coordinates and keep the change independent of patrol or movement behavior.
+
+## D-53: Investigate the last seen position before returning to patrol
+
+Acceptance criteria:
+- An enemy that loses sight moves toward its stored last seen position and enters a bounded search state.
+- It returns to patrol after reaching the search area or exhausting the documented search duration.
+- It does not move through walls; if blocked, it ends the investigation safely rather than pushing indefinitely.
+- Tests cover reaching the location, reacquiring the player, timeout and a blocked route.
+
+Files: `js/enemies.js`, tests.
+
+Decisions:
+- Add an explicit investigation state; do not overload `chase` or `patrol`.
+- Set the search duration and stopping radius before implementation.
+
+## D-54: Give enemies multi-point patrol routes through rooms
+
+Acceptance criteria:
+- Room enemies can patrol a deterministic route with more than two points, using only walkable cells.
+- Enemies turn at route points and continue the route without overlapping walls or getting stuck on corners.
+- Patrol choices repeat for the same seed and do not change enemy counts or spawn placement.
+- Tests cover route validity, repeatability and route completion.
+
+Files: `js/enemies.js`, `js/world.js`, tests.
+
+Decisions:
+- Keep patrol routes inside their assigned room initially; corridor patrol is out of scope.
+- Investigation and chase temporarily take precedence over patrol.
+
+## D-55: Let enemies investigate nearby gunshots
+
+Acceptance criteria:
+- A successful player shot can alert eligible enemies that are close enough to hear it, even when they cannot see the player.
+- Alerted enemies investigate the shot origin using the existing line-of-sight and movement constraints.
+- Empty clicks, reloads and shots beyond the documented hearing range do not trigger the response.
+- Tests cover distance, walls, repeat shots and enemies already chasing.
+
+Files: `js/player.js`, `js/projectiles.js`, `js/enemies.js`, tests.
+
+Decisions:
+- Use the weapon's firing position as the sound source; do not infer hearing from projectile impacts.
+- Choose the hearing range and whether walls attenuate sound before implementation.
+
+## D-56: Add a vision cone and a readable detection delay
+
+Acceptance criteria:
+- Enemies detect the player only inside a documented view cone and within the existing sight distance.
+- The cone uses the dot product with the enemy's forward direction; the DDA still decides whether a wall blocks sight.
+- Detection has a short, consistent delay with a readable cue, and reacquisition during investigation returns the enemy to chase.
+- Tests cover cone boundaries, behind-the-enemy cases, wall occlusion and the delay.
+
+Files: `js/enemies.js`, `js/renderer.js` or `js/hud.js`, tests.
+
+Decisions:
+- Confirm the cone angle, vertical assumptions and reaction delay before implementation.
+- Keep the current 360-degree behavior available only if the team chooses it as a setting.
+
+## D-57: Let alerted enemies share a bounded alert
+
+Acceptance criteria:
+- An enemy that sees the player or hears a shot can alert eligible nearby enemies.
+- Alert sharing has a documented distance and does not propagate indefinitely through the infinite world.
+- Enemies already investigating or chasing do not repeatedly reset their state or duplicate alert work.
+- Tests cover propagation bounds, duplicate alerts and chunk boundaries.
+
+Files: `js/enemies.js`, `js/world.js`, tests.
+
+Decisions:
+- Share a position and alert reason, not a permanent global player marker.
+- Keep alert state local to nearby active enemies.
+
+## D-58: Add local enemy navigation and prevent doorway deadlocks
+
+Acceptance criteria:
+- Investigating or chasing enemies can route around nearby walls within the current chunk or room instead of moving directly into an obstruction.
+- Navigation never crosses solid cells and respects the existing enemy-to-enemy spacing.
+- Groups do not permanently block a doorway; when no safe route or free space exists, enemies wait or choose a bounded alternate position.
+- Tests cover corners, closed routes, doorways, crowds and negative chunk coordinates.
+
+Files: `js/enemies.js`, `js/world.js`, tests.
+
+Decisions:
+- Start with bounded local navigation; do not build a global pathfinding graph for the infinite world.
+- Choose the search area and tie-breaking rule before implementation.
+
+## D-59: Give the boss distinct behavior phases
+
+Acceptance criteria:
+- The boss changes behavior at documented health or encounter milestones instead of relying only on larger size, health and contact damage.
+- Each phase has a readable cue and remains fair at the current player movement and projectile speeds.
+- The boss continues to use existing collision, damage, death and victory rules.
+- Tests cover phase transitions, repeated hits and boss reset or respawn.
+
+Files: `js/enemies.js`, `js/renderer.js` or `js/hud.js`, tests.
+
+Decisions:
+- Define the phase count, triggers and attack behavior before implementation.
+- Do not add new boss art or audio until the behavior is approved.
 
 ## Desirables
 

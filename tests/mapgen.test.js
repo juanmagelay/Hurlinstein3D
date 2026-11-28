@@ -4,9 +4,11 @@ const { loadScripts } = require("./load-scripts.js");
 
 const getGlobal = loadScripts();
 const generateChunk = getGlobal("generateChunk");
+const createRandom = getGlobal("createRandom");
 const formatChunk = getGlobal("formatChunk");
 const chunkSize = getGlobal("chunkSize");
 const doorIndex = getGlobal("doorIndex");
+const roomArchetypeNames = getGlobal("roomArchetypeNames");
 
 function cellAt(cells, x, y) {
   return cells[y * chunkSize + x];
@@ -112,6 +114,24 @@ test("about half the chunks get a second room, always 4 to 6 and reachable", () 
   // little under 50 percent.
   const rate = withSecondRoom / attempts;
   assert.ok(rate > 0.3 && rate < 0.65, `second room rate ${rate}`);
+});
+
+test("D-46 assigns stable archetypes to every room after generating its layout", () => {
+  const archetypes = new Set();
+  for (let seed = 0; seed < 120; seed += 1) {
+    const first = generateChunk(createRandom(seed));
+    const repeated = generateChunk(createRandom(seed));
+    const roomCount = first.secondRoom ? 2 : 1;
+
+    assert.equal(first.roomArchetypes.length, roomCount);
+    assert.deepEqual(first.roomArchetypes, repeated.roomArchetypes);
+    assert.deepEqual(Array.from(first.cells), Array.from(repeated.cells));
+    assert.ok(first.roomArchetypes.every((archetype) => roomArchetypeNames.includes(archetype)));
+    for (const archetype of first.roomArchetypes) {
+      archetypes.add(archetype);
+    }
+  }
+  assert.deepEqual([...archetypes].sort(), [...roomArchetypeNames].sort());
 });
 
 test("prints an ASCII chunk for visual inspection", () => {

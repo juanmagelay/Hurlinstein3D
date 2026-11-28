@@ -6,6 +6,7 @@ const getGlobal = loadScripts();
 const getCell = getGlobal("getCell");
 const getChunkKey = getGlobal("getChunkKey");
 const getChunkCells = getGlobal("getChunkCells");
+const getRoomsForChunk = getGlobal("getRoomsForChunk");
 const getSpawnPosition = getGlobal("getSpawnPosition");
 const generatedChunks = getGlobal("generatedChunks");
 const chunkSize = getGlobal("chunkSize");
@@ -58,6 +59,43 @@ test("chunks are generated once and retained in the Map", () => {
   assert.equal(secondValue, firstValue);
   assert.equal(generatedChunks.size, countAfterFirstQuery);
   assert.equal(firstCells.constructor.name, "Uint8Array");
+});
+
+test("D-46 room archetypes persist and do not depend on chunk exploration order", () => {
+  const coordinates = [[-2, -1], [3, -2], [-5, 4], [6, 3]];
+  const firstWorld = loadScripts();
+  firstWorld("resetGame")(74123);
+  const firstRooms = coordinates.map(([cx, cy]) => firstWorld(`getRoomsForChunk(${cx}, ${cy})`));
+  const expected = JSON.stringify(firstRooms);
+
+  const secondWorld = loadScripts();
+  secondWorld("resetGame")(74123);
+  for (const [cx, cy] of [...coordinates].reverse()) {
+    secondWorld(`getRoomsForChunk(${cx}, ${cy})`);
+  }
+  const actual = JSON.stringify(coordinates.map(([cx, cy]) =>
+    secondWorld(`getRoomsForChunk(${cx}, ${cy})`)));
+  assert.equal(actual, expected);
+
+  for (let index = 0; index < coordinates.length; index += 1) {
+    const [cx, cy] = coordinates[index];
+    const rooms = firstWorld(`getRoomsForChunk(${cx}, ${cy})`);
+    assert.strictEqual(firstWorld(`getRoomsForChunk(${cx}, ${cy})`), rooms);
+    assert.ok(rooms.length === 1 || rooms.length === 2);
+    assert.ok(rooms.every((room) =>
+      ["classroom", "laboratory", "office"].includes(room.archetype)));
+  }
+
+  let negativeChunkWithSecondRoom = null;
+  for (let offset = 1; offset <= 100 && negativeChunkWithSecondRoom === null; offset += 1) {
+    const rooms = firstWorld(`getRoomsForChunk(${-offset}, ${-offset - 1})`);
+    if (rooms.length === 2) {
+      negativeChunkWithSecondRoom = rooms;
+    }
+  }
+  assert.ok(negativeChunkWithSecondRoom);
+  assert.ok(negativeChunkWithSecondRoom.every((room) =>
+    ["classroom", "laboratory", "office"].includes(room.archetype)));
 });
 
 test("the spawn position is the center of the generated room in chunk zero", () => {
