@@ -288,22 +288,25 @@ function drawOfficeProp(context) {
 
 // D-48: room identity and the four guaranteed chunk exits share one plaque.
 function drawRoomSign(context, label) {
-  context.fillStyle = "#344747";
-  context.fillRect(7, 9, 50, 37);
-  context.fillStyle = "#a6b1a7";
-  context.fillRect(9, 11, 46, 33);
-  context.fillStyle = "#455f59";
-  context.fillRect(11, 13, 42, 29);
-  context.fillStyle = "#e0d8ba";
-  context.font = "bold 7px monospace";
+  context.fillStyle = "#182b2a";
+  context.fillRect(6, 8, 52, 39);
+  context.fillStyle = "#e0e3d4";
+  context.fillRect(8, 10, 48, 35);
+  context.fillStyle = "#344f49";
+  context.fillRect(10, 12, 44, 31);
+  context.fillStyle = "#d5decd";
+  context.fillRect(12, 14, 40, 11);
+  context.fillStyle = "#172522";
+  context.font = "bold 9px monospace";
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText(label, 32, 19);
-  context.font = "bold 6px monospace";
-  context.fillText("N", 32, 26);
-  context.fillText("W", 20, 34);
-  context.fillText("E", 44, 34);
-  context.fillText("S", 32, 40);
+  context.fillStyle = "#fff2c7";
+  context.font = "bold 9px monospace";
+  context.fillText("N", 32, 28);
+  context.fillText("O", 20, 35);
+  context.fillText("E", 44, 35);
+  context.fillText("S", 32, 42);
 }
 
 // D-45c: the wall base stays visible above, below and beside every window.

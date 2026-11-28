@@ -661,18 +661,25 @@ test("D-48 room plaques identify the archetype and show only the four immediate 
         font: "",
         textAlign: "",
         textBaseline: "",
-        fillRect: function () {},
+        fills: [],
+        fillRect: function (x, y, width, height) {
+          this.fills.push({ color: this.fillStyle, x: x, y: y, width: width, height: height });
+        },
         fillText: function (value, x, y) {
-          text.push({ value: value, x: x, y: y });
+          text.push({ value: value, x: x, y: y, color: this.fillStyle, font: this.font });
         }
       };
       drawRoomSign(context, "${label}");
-      return JSON.stringify(text);
+      return JSON.stringify({ text: text, fills: context.fills });
     })()
   `)));
   for (let index = 0; index < draws.length; index += 1) {
-    assert.equal(draws[index][0].value, labels[index]);
-    assert.deepEqual(draws[index].slice(1).map((entry) => entry.value), ["N", "W", "E", "S"]);
+    assert.equal(draws[index].text[0].value, labels[index]);
+    assert.deepEqual(draws[index].text.slice(1).map((entry) => entry.value), ["N", "O", "E", "S"]);
+    assert.ok(draws[index].text.slice(1).every((entry) =>
+      entry.font === "bold 9px monospace" && entry.color === "#fff2c7"));
+    assert.ok(draws[index].fills.some((fill) => fill.color === "#e0e3d4"));
+    assert.ok(draws[index].text[0].font === "bold 9px monospace");
   }
 });
 
