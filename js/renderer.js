@@ -498,17 +498,17 @@ function getStainTexelIndex(shape, u, v) {
   return texY * stainTextureWidth + texX;
 }
 
-// D-28c / D-28d / D-45b: the color of one floor or ceiling sample as 0xRRGGBB.
-// Floor tiles are half a cell wide, with subtle deterministic tone and grain.
-// The ceiling keeps its existing panel grid. Lighting or distance bands shade
-// both surfaces, and a ceiling lamp adds its bright panel.
+// D-28c / D-28d / D-45b / D-45d: the color of one floor or ceiling sample.
+// Floor tiles and suspended ceiling panels use separate grids and materials.
 function getFloorTextureColor(worldX, worldY, isCeiling, rowDistance, lights) {
   let value;
+  let fixture = null;
   if (isCeiling) {
-    const u = worldX - Math.floor(worldX);
-    const v = worldY - Math.floor(worldY);
-    const isJoint = u < 0.035 || v < 0.035;
-    value = isJoint ? 82 : 177;
+    value = getCeilingPanelValue(worldX, worldY);
+    fixture = getCeilingFixture(worldX, worldY, lights);
+    if (fixture) {
+      value = fixture.value;
+    }
   } else {
     const scaledX = worldX * floorTilesPerCell;
     const scaledY = worldY * floorTilesPerCell;
@@ -534,29 +534,61 @@ function getFloorTextureColor(worldX, worldY, isCeiling, rowDistance, lights) {
     value = Math.floor(value * getDistanceBrightness(rowDistance));
   }
 
-  if (isCeiling) {
-    for (const light of lights) {
-      if (Math.abs(worldX - light.x) < 0.48 && Math.abs(worldY - light.y) < 0.16) {
-        value += Math.floor(65 * getLampBrightness(light, getGameTime()));
-        break;
-      }
-    }
+  if (fixture) {
+    value += fixture.glow;
   }
 
-  // A cold blue tint on the ceiling, a faint green one on the floor tiles
+  // A muted green-gray ceiling and a faint green tint on the floor tiles
   let red;
   let green;
   let blue;
   if (isCeiling) {
-    red = value;
-    green = value * 1.03;
-    blue = value * 1.08;
+    red = value * 0.95;
+    green = value;
+    blue = value * 0.98;
   } else {
     red = value * 0.94;
     green = value;
     blue = value * 1.02;
   }
   return (toColorByte(red) << 16) | (toColorByte(green) << 8) | toColorByte(blue);
+}
+
+// D-45d: one panel is 1 by 0.5 world cells, distinct from the floor's
+// half-cell squares. The narrow joint color and variation stay understated.
+function getCeilingPanelValue(worldX, worldY) {
+  const panelX = Math.floor(worldX);
+  const scaledY = worldY / ceilingPanelHeight;
+  const panelY = Math.floor(scaledY);
+  const u = worldX - panelX;
+  const v = scaledY - panelY;
+  if (u < ceilingJointWidth || v < ceilingJointWidth) {
+    return ceilingJointValue;
+  }
+  const variation = (getCellHash(panelX, panelY) % 5) - 2;
+  return ceilingPanelValue + variation;
+}
+
+// D-45d: existing room lights get a petroleum frame, a matte diffuser and
+// a slim bright tube. The separate glow follows the lamp's established flicker.
+function getCeilingFixture(worldX, worldY, lights) {
+  for (const light of lights) {
+    const distanceX = Math.abs(worldX - light.x);
+    const distanceY = Math.abs(worldY - light.y);
+    if (distanceX >= 0.44 || distanceY >= 0.1) {
+      continue;
+    }
+
+    let value = 145;
+    if (distanceX >= 0.405 || distanceY >= 0.07) {
+      value = 32;
+    } else if (distanceY < 0.018 && distanceX < 0.36) {
+      value = 165;
+    }
+    const brightness = getLampBrightness(light, getGameTime());
+    return { value, glow: Math.floor(90 * brightness) };
+  }
+  return null;
 }
 
 // D-39e / TDD 6.5: lays the stain of a cell over a floor sample. The tile

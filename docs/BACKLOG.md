@@ -173,7 +173,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-45a | Specify the material and readability pass in the TDD | P1 | 4 | D-28b, D-28c, D-28d, D-29b | done |
 | D-45b | Make the floor read as worn institutional tile | P1 | 4 | D-45a | in progress |
 | D-45c | Improve plaster, louver and glass wall materials | P1 | 4 | D-45a | done |
-| D-45d | Make the ceiling read as suspended panels with fluorescent fixtures | P1 | 4 | D-45a | pending |
+| D-45d | Make the ceiling read as suspended panels with fluorescent fixtures | P1 | 4 | D-45a | done |
 
 ## Backlog review (2026-11-20)
 
@@ -2676,7 +2676,7 @@ Decisions:
 ## D-45d: Make the ceiling read as suspended panels with fluorescent fixtures
 
 Acceptance criteria:
-- Ceiling panels are visually distinct from floor tiles through material tone, finer joints and restrained surface variation.
+- Ceiling panels are visually distinct from floor tiles through a muted green-gray material, an oblong panel grid, finer joints and restrained surface variation.
 - Room lights read as fluorescent fixtures with a frame and a simple diffuser or tube detail, while retaining the existing light placement and flicker.
 - Check the ceiling in a room and corridor with CRT on and off; its pattern does not overpower the walls or HUD.
 
@@ -2685,6 +2685,9 @@ Files: `js/renderer.js`.
 Decisions:
 - Use the existing floor-casting surface and lighting path; do not add geometry or alter camera projection.
 - Keep fixture detail legible at gameplay resolution and avoid brightening the entire ceiling to achieve it.
+- Ceiling panels are 1 by 0.5 world cells, a longer format than the floor's half-cell squares, with narrow deterministic joints and restrained green-gray variation.
+- Each existing room light is drawn as a petroleum frame around a muted diffuser and a thin tube. The tube glow and its flicker use the existing lamp brightness, without moving lights or changing their wall, floor or ceiling illumination.
+- Juanma visually approved the ceiling panels and fixtures in the game.
 
 ## Desirables
 

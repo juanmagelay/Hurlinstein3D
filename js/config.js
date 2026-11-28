@@ -67,6 +67,11 @@ const floorTileValue = 160;
 const floorJointValue = 92;
 const floorTileVariation = 5;
 const floorGrainSize = 8;
+// D-45d: larger, finer-jointed ceiling panels with a muted green-gray finish
+const ceilingPanelHeight = 0.5;
+const ceilingJointWidth = 0.018;
+const ceilingPanelValue = 132;
+const ceilingJointValue = 83;
 // D-02: muted wall colors are assigned deterministically by chunk coordinate
 const wallPalette = [0x4a6fa5, 0x4d8b84, 0xa77845, 0x7b5b98];
 const side1Brightness = 0.65;

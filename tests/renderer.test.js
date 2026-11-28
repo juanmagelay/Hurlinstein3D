@@ -226,6 +226,41 @@ test("D-45b half-cell floor tiles have stable variation, including at negative c
   }
 });
 
+test("D-45d ceiling panels use a separate longer grid with fine joints", () => {
+  const getPanelValue = getGlobal("getCeilingPanelValue");
+  const panel = getPanelValue(0.2, 0.2);
+  assert.equal(getPanelValue(0.2, 0.45), panel);
+  assert.notEqual(getPanelValue(1.2, 0.2), panel);
+  assert.equal(getPanelValue(0.005, 0.2), getGlobal("ceilingJointValue"));
+  assert.equal(getPanelValue(0.2, 0.005), getGlobal("ceilingJointValue"));
+
+  getGlobal("useLighting = false");
+  try {
+    const panelColor = getFloorTextureColor(0.2, 0.2, true, 1, []);
+    const jointColor = getFloorTextureColor(0.005, 0.2, true, 1, []);
+    assert.ok(getRed(panelColor) > getRed(jointColor));
+    assert.notEqual(panelColor, getFloorTextureColor(0.2, 0.2, false, 1, []));
+  } finally {
+    getGlobal("useLighting = true");
+  }
+});
+
+test("D-45d ceiling fixtures have a dark frame, a diffuser and a brighter tube", () => {
+  const light = createSteadyLight();
+  getGlobal("useLighting = false");
+  try {
+    const frame = getFloorTextureColor(2.93, 3.5, true, 1, [light]);
+    const diffuser = getFloorTextureColor(2.7, 3.54, true, 1, [light]);
+    const tube = getFloorTextureColor(2.5, 3.5, true, 1, [light]);
+    const panel = getFloorTextureColor(2.5, 3.7, true, 1, [light]);
+    assert.ok(getRed(frame) < getRed(diffuser));
+    assert.ok(getRed(diffuser) < getRed(tube));
+    assert.ok(getRed(panel) < getRed(diffuser));
+  } finally {
+    getGlobal("useLighting = true");
+  }
+});
+
 // D-28d: lamps at the center of cells in a 40 by 40 area, negatives included
 function getSampleLamps() {
   const lamps = [];
@@ -276,6 +311,32 @@ test("D-28d a steady lamp never dims and a flickering one blinks twice per perio
   // Two short blinks; one may be split by the end of the sampled period
   assert.ok(blinks >= 2 && blinks <= 3, `blinks ${blinks}`);
   assert.ok(dimSamples / samples < 0.1);
+});
+
+test("D-45d fixture glow follows the existing steady and flickering lamp state", () => {
+  const getCeilingFixture = getGlobal("getCeilingFixture");
+  const isFlickeringLamp = getGlobal("isFlickeringLamp");
+  const getLampBrightness = getGlobal("getLampBrightness");
+  const period = getGlobal("lampFlickerPeriod");
+  const light = getSampleLamps().find((lamp) => isFlickeringLamp(lamp));
+  let steadyTime = 0;
+  let dimTime = 0;
+  for (let step = 0; step <= 1000; step += 1) {
+    const time = period * step / 1000;
+    if (getLampBrightness(light, time) === 1) {
+      steadyTime = time;
+    } else {
+      dimTime = time;
+      break;
+    }
+  }
+  assert.ok(dimTime > steadyTime);
+
+  getGlobal(`gameTime = ${steadyTime}`);
+  const steadyGlow = getCeilingFixture(light.x, light.y, [light]).glow;
+  getGlobal(`gameTime = ${dimTime}`);
+  const dimGlow = getCeilingFixture(light.x, light.y, [light]).glow;
+  assert.ok(steadyGlow > dimGlow);
 });
 
 test("D-45c rooms get at most two separated windows on one deterministic facade", () => {
