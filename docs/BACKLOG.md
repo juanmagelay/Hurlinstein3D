@@ -2750,9 +2750,9 @@ Files: `js/renderer.js`, `js/world.js`, tests.
 
 Decisions:
 - Room numbers and labels are decorative identifiers, not a quest objective or guaranteed navigation system.
-- Use fixed archetype labels (AULA, LAB and OFICINA) and a four-way compass for the immediate chunk exits. The generator guarantees all four connections; the sign does not describe routes beyond them.
+- Use a fixed archetype label (AULA, LAB or OFICINA) and one direction word matching the wall facade (NORTE, SUR, OESTE or ESTE). Do not show a compass rose on a wall where its north marker can be misread.
 - Use a high-contrast 52 by 39 texel plaque with 9 px bold text, between y=8 and y=47, so it stays above the wall accent bands and remains readable with CRT.
-- The cardinal order is north, west, east, south, shown as N, O, E, S for the Spanish-language game.
+- A plaque's direction is derived from its actual room facade. The generated chunk connects all four facades to their corresponding exits.
 - Pre-flip sign canvases because the DDA texture-coordinate mapping flips the horizontal texture axis on the room-facing wall.
 - Prefer a sign facade separate from windows and props; if corridor openings leave no such wall, use another free wall cell. Omit the plaque rather than cover a window or prop when no safe cell exists.
 - Cache each room's window, prop and sign placement in a WeakMap so wall strips do not repeat the placement search every frame.

@@ -499,9 +499,12 @@ test("D-48 room signs are deterministic and use a facade separate from windows a
       const props = getRoomPropCells(room);
       const windows = getRoomWindowCells(room);
       assert.equal(signs.length, 1);
-      assert.equal(signs[0].variant, index + 9);
+      const facade = getRoomFacadeForWall(room, signs[0].x, signs[0].y);
+      const expectedVariant = 18 + index * 4 + facade;
+      assert.equal(signs[0].variant, expectedVariant);
       assert.equal(getWallVariant(signs[0].x, signs[0].y,
-        signs[0].x === room.x - 1 || signs[0].x === room.x + room.width ? 0 : 1), index + 9);
+        signs[0].x === room.x - 1 || signs[0].x === room.x + room.width ? 0 : 1),
+      expectedVariant);
       for (const occupied of [...Array.from(props), ...Array.from(windows)]) {
         assert.notDeepEqual({ x: signs[0].x, y: signs[0].y }, occupied);
         assert.notEqual(getRoomFacadeForWall(room, signs[0].x, signs[0].y),
@@ -651,9 +654,12 @@ test("D-47 procedural room props stay inside the wall and above the accent bands
   }
 });
 
-test("D-48 room plaques identify the archetype and show only the four immediate directions", () => {
+test("D-48 room plaques identify the archetype and the side of their actual facade", () => {
   const labels = ["AULA", "LAB", "OFICINA"];
-  const draws = labels.map((label) => JSON.parse(getGlobal(`
+  const directions = ["NORTE", "SUR", "OESTE", "ESTE"];
+  for (const label of labels) {
+    for (const direction of directions) {
+      const draw = JSON.parse(getGlobal(`
     (function () {
       const text = [];
       const context = {
@@ -669,17 +675,17 @@ test("D-48 room plaques identify the archetype and show only the four immediate 
           text.push({ value: value, x: x, y: y, color: this.fillStyle, font: this.font });
         }
       };
-      drawRoomSign(context, "${label}");
+      drawRoomSign(context, "${label}", "${direction}");
       return JSON.stringify({ text: text, fills: context.fills });
     })()
-  `)));
-  for (let index = 0; index < draws.length; index += 1) {
-    assert.equal(draws[index].text[0].value, labels[index]);
-    assert.deepEqual(draws[index].text.slice(1).map((entry) => entry.value), ["N", "O", "E", "S"]);
-    assert.ok(draws[index].text.slice(1).every((entry) =>
-      entry.font === "bold 9px monospace" && entry.color === "#fff2c7"));
-    assert.ok(draws[index].fills.some((fill) => fill.color === "#e0e3d4"));
-    assert.ok(draws[index].text[0].font === "bold 9px monospace");
+  `));
+      assert.deepEqual(draw.text.map((entry) => entry.value), [label, direction]);
+      assert.equal(draw.text[0].color, "#172522");
+      assert.equal(draw.text[1].color, "#fff2c7");
+      assert.ok(draw.text[0].font === "bold 9px monospace");
+      assert.ok(draw.text[1].font === "bold 8px monospace");
+      assert.ok(draw.fills.some((fill) => fill.color === "#e0e3d4"));
+    }
   }
 });
 
@@ -695,7 +701,7 @@ test("D-48 sign texture pre-flips the canvas for the raycaster's horizontal text
         fillRect: function () {},
         fillText: function () {}
       };
-      drawMirroredRoomSign(context, "AULA");
+      drawMirroredRoomSign(context, "AULA", "NORTE");
       return JSON.stringify(transforms);
     })()
   `));
