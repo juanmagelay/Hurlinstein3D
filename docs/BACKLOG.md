@@ -171,7 +171,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-43 | Sync the README, the TDD, the credits screen and the asset licenses with the finished game | P1 | 4 | D-41f | done |
 | D-44 | `CLAUDE.md` as a public record of the development process | P2 | 4 | D-43 | done |
 | D-45a | Specify the material and readability pass in the TDD | P1 | 4 | D-28b, D-28c, D-28d, D-29b | done |
-| D-45b | Make the floor read as worn institutional tile | P1 | 4 | D-45a | in progress |
+| D-45b | Make the floor read as worn institutional tile | P1 | 4 | D-45a | done |
 | D-45c | Improve plaster, louver and glass wall materials | P1 | 4 | D-45a | done |
 | D-45d | Make the ceiling read as suspended panels with fluorescent fixtures | P1 | 4 | D-45a | done |
 
@@ -2643,9 +2643,11 @@ Files: `js/renderer.js`, `js/config.js`.
 Decisions:
 - Texture data is precomputed or otherwise reused; do not add complex per-pixel noise work to the per-frame floor casting loop.
 - Keep floor casting, lighting, distance cutoff and stain projection behavior intact.
-- The current implementation uses two half-cell tiles per world cell. Grout value is 92 instead of 36, tile value is 160 with deterministic per-tile variation of ±5, and a precomputed 8 by 8 grain pattern varies by ±2.
+- The floor uses two half-cell tiles per world cell. Before the contrast adjustment, grout value was 92 instead of 36 and tile value was 160; deterministic per-tile variation is ±5, with a precomputed 8 by 8 grain pattern varying by ±2.
 - Tests cover the thinner, lighter grout, repeatable variation, and negative coordinates; all 359 project tests pass.
-- Manual visual validation in the game remains pending, including room and corridor views with CRT on and off. Keep the story in progress until that check confirms the tile scale and contrast.
+- Visual review found the floor too similar to the ceiling. The floor is now a darker, muted sage-gray surface with stronger joints, while the ceiling is lighter and cooler; the floor retains half-cell square tiles and the ceiling's panels remain oblong with finer joints.
+- The floor material value is 142 with joints at 76, preserving restrained tile variation and precomputed grain.
+- Juanma confirmed the stronger floor and ceiling contrast visually.
 
 ## D-45c: Improve plaster, louver and glass wall materials
 

@@ -238,8 +238,10 @@ test("D-45d ceiling panels use a separate longer grid with fine joints", () => {
   try {
     const panelColor = getFloorTextureColor(0.2, 0.2, true, 1, []);
     const jointColor = getFloorTextureColor(0.005, 0.2, true, 1, []);
+    const floorTileColor = getFloorTextureColor(0.2, 0.2, false, 1, []);
     assert.ok(getRed(panelColor) > getRed(jointColor));
-    assert.notEqual(panelColor, getFloorTextureColor(0.2, 0.2, false, 1, []));
+    assert.ok(getRed(panelColor) - getRed(floorTileColor) >= 25);
+    assert.notEqual(panelColor, floorTileColor);
   } finally {
     getGlobal("useLighting = true");
   }
@@ -1134,12 +1136,11 @@ test("D-39e: a stain texel covers the tile by its alpha, with the floor shading"
     setStainFactors(getGlobal("createStainFactors")(texels));
     const tile = getFloorTextureColor(10.25, -3.75, false, 1, []);
     const stained = colorWithStain(10.25, -3.75, 1, [], 2);
-    // Band 1 keeps the tile at 166: red 166 * 0.94 = 156, green 166, blue
-    // 169. The stain covers 0.85 of it. Red lets through
-    // 1 + (100 / 156.04 - 1) * 0.85 = 0.6947, and 156 * 0.6947 = 108.4. Green
-    // and blue let through 1 - 0.85 = 0.15: 166 * 0.15 = 24.9, 169 * 0.15 = 25.35
-    assert.equal(tile, (156 << 16) | (166 << 8) | 169);
-    assert.equal(stained, (108 << 16) | (24 << 8) | 25);
+    // The darker sage tile samples as 139, 148, 133. The stain covers 0.85
+    // of it; red uses its normalized stain ratio, while green and blue retain
+    // 0.15 of their tile values.
+    assert.equal(tile, (139 << 16) | (148 << 8) | 133);
+    assert.equal(stained, (109 << 16) | (22 << 8) | 19);
     // Farther away the stain darkens with the floor, by the same band
     const farStained = colorWithStain(10.25, -3.75, 20, [], 2);
     assert.ok(getRed(farStained) < getRed(stained));

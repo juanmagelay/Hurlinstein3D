@@ -408,7 +408,7 @@ const stainShapeStyles = [
   { radiusX: 5.5, radiusY: 5.5, lobes: 1, droplets: 10 },
 ];
 // The unshaded floor tile of getFloorTextureColor, 166 with its green tint
-const floorTileRgb = [166 * 0.94, 166, 166 * 1.02];
+const floorTileRgb = [floorTileValue * 0.94, floorTileValue, floorTileValue * 0.9];
 let stainFactors = null;
 
 // D-39e: each shape is a dark red ellipse, a second lobe for shape 3, small
@@ -538,18 +538,18 @@ function getFloorTextureColor(worldX, worldY, isCeiling, rowDistance, lights) {
     value += fixture.glow;
   }
 
-  // A muted green-gray ceiling and a faint green tint on the floor tiles
+  // Keep the floor sage-gray and warmer; the ceiling is lighter and cooler.
   let red;
   let green;
   let blue;
   if (isCeiling) {
-    red = value * 0.95;
+    red = value * 0.92;
     green = value;
-    blue = value * 0.98;
+    blue = value * 1.02;
   } else {
     red = value * 0.94;
     green = value;
-    blue = value * 1.02;
+    blue = value * 0.9;
   }
   return (toColorByte(red) << 16) | (toColorByte(green) << 8) | toColorByte(blue);
 }
