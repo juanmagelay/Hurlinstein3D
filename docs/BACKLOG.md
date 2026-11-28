@@ -175,7 +175,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-45c | Improve plaster, louver and glass wall materials | P1 | 4 | D-45a | done |
 | D-45d | Make the ceiling read as suspended panels with fluorescent fixtures | P1 | 4 | D-45a | done |
 | D-46 | Give generated rooms deterministic archetypes | P1 | 4 | D-11, D-38 | done |
-| D-47 | Add non-blocking, archetype-specific room props | P2 | 4 | D-46, D-45c | pending |
+| D-47 | Add non-blocking, archetype-specific room props | P2 | 4 | D-46, D-45c | done |
 | D-48 | Add room labels and navigational signage | P2 | 4 | D-46, D-47 | pending |
 | D-49 | Generate occasional landmark rooms | P3 | 4 | D-46, D-11 | pending |
 | D-50 | Vary room lighting by archetype | P2 | 4 | D-46, D-45d | pending |
@@ -2735,6 +2735,8 @@ Files: `js/renderer.js`, tests.
 Decisions:
 - Begin with wall-mounted decoration only; floor furniture and collision are out of scope.
 - Reuse procedural canvases and existing texture columns, with no external image files.
+- Add one deterministic prop to a wall facade separate from the room's window facade, using the existing room bounds and wall-cell checks.
+- Classroom walls use a chalkboard, laboratory walls use an instrument panel, and office walls use a bulletin board. All details stay above the existing accent bands.
 
 ## D-48: Add room labels and navigational signage
 

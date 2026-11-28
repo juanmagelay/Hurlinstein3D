@@ -218,9 +218,66 @@ function createWallTextureCanvas(variant = 0) {
     drawLouverWindow(context);
   } else if (variant === 2) {
     drawGlassWindow(context);
+  } else if (variant === 3) {
+    drawClassroomProp(context);
+  } else if (variant === 4) {
+    drawLaboratoryProp(context);
+  } else if (variant === 5) {
+    drawOfficeProp(context);
   }
 
   return canvas;
+}
+
+// D-47: wall-mounted room details stay above the institutional wall bands.
+function drawClassroomProp(context) {
+  context.fillStyle = "#354a45";
+  context.fillRect(10, 14, 44, 28);
+  context.fillStyle = "#8a9990";
+  context.fillRect(12, 16, 40, 24);
+  context.fillStyle = "#405a50";
+  context.fillRect(14, 18, 36, 20);
+  context.fillStyle = "#d2cbb0";
+  context.fillRect(18, 23, 15, 1);
+  context.fillRect(18, 28, 24, 1);
+  context.fillRect(18, 33, 19, 1);
+  context.fillStyle = "#8c7560";
+  context.fillRect(8, 42, 48, 2);
+}
+
+function drawLaboratoryProp(context) {
+  context.fillStyle = "#354a4b";
+  context.fillRect(14, 15, 36, 27);
+  context.fillStyle = "#82938d";
+  context.fillRect(16, 17, 32, 23);
+  context.fillStyle = "#435f5d";
+  context.fillRect(18, 19, 28, 12);
+  context.fillStyle = "#d0c39a";
+  context.fillRect(21, 22, 5, 5);
+  context.fillRect(31, 22, 5, 5);
+  context.fillStyle = "#526965";
+  context.fillRect(20, 34, 24, 3);
+  context.fillStyle = "#b4a77c";
+  context.fillRect(22, 35, 3, 1);
+  context.fillRect(29, 35, 3, 1);
+  context.fillRect(36, 35, 3, 1);
+}
+
+function drawOfficeProp(context) {
+  context.fillStyle = "#4c4540";
+  context.fillRect(12, 14, 40, 28);
+  context.fillStyle = "#9b876d";
+  context.fillRect(14, 16, 36, 24);
+  context.fillStyle = "#d1c7ac";
+  context.fillRect(18, 19, 11, 14);
+  context.fillRect(34, 21, 11, 15);
+  context.fillStyle = "#68716b";
+  context.fillRect(20, 22, 7, 1);
+  context.fillRect(20, 26, 7, 1);
+  context.fillRect(36, 24, 7, 1);
+  context.fillRect(36, 28, 7, 1);
+  context.fillStyle = "#536866";
+  context.fillRect(14, 40, 36, 2);
 }
 
 // D-45c: the wall base stays visible above, below and beside every window.
@@ -751,10 +808,50 @@ function getWallVariant(mapX, mapY, side = 0) {
 
   const windows = getRoomWindowCells(room);
   const window = windows.find((candidate) => candidate.x === mapX && candidate.y === mapY);
-  if (!window) {
-    return 0;
+  if (window) {
+    return getCellHash(window.x, window.y) % 3 === 0 ? 1 : 2;
   }
-  return getCellHash(window.x, window.y) % 3 === 0 ? 1 : 2;
+
+  const prop = getRoomPropCells(room).find((candidate) =>
+    candidate.x === mapX && candidate.y === mapY);
+  return prop ? prop.variant : 0;
+}
+
+// D-47: choose one deterministic wall detail, on a facade separate from windows.
+function getRoomPropCells(room) {
+  const propVariants = { classroom: 3, laboratory: 4, office: 5 };
+  const variant = propVariants[room.archetype];
+  if (!variant) {
+    return [];
+  }
+
+  const windows = getRoomWindowCells(room);
+  const windowFacade = windows.length > 0
+    ? getRoomFacadeForWall(room, windows[0].x, windows[0].y)
+    : -1;
+  const startFacade = getCellHash(room.x + room.width, room.y) % 4;
+  for (let offset = 0; offset < 4; offset += 1) {
+    const facade = (startFacade + offset) % 4;
+    if (facade === windowFacade) {
+      continue;
+    }
+    const candidates = getRoomFacadeCandidates(room, facade)
+      .filter((candidate) => windows.every((window) =>
+        window.x !== candidate.x || window.y !== candidate.y));
+    if (candidates.length === 0) {
+      continue;
+    }
+    const index = getCellHash(room.x, room.y + room.height) % candidates.length;
+    return [{ ...candidates[index], variant }];
+  }
+  return [];
+}
+
+function getRoomFacadeForWall(room, x, y) {
+  if (y === room.y - 1) return 0;
+  if (y === room.y + room.height) return 1;
+  if (x === room.x - 1) return 2;
+  return 3;
 }
 
 // TDD 4.2 / D-45c: room bounds decide which wall cells can hold windows.
@@ -829,7 +926,7 @@ function initWallTextures() {
   if (wallTextureColumns) {
     return;
   }
-  wallTextureColumns = [0, 1, 2].map((variant) =>
+  wallTextureColumns = [0, 1, 2, 3, 4, 5].map((variant) =>
     sliceTextureColumns(createWallTextureCanvas(variant), wallTextureSize, wallTextureSize));
 }
 

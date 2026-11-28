@@ -15,8 +15,12 @@ const maxRayDistance = getGlobal("maxRayDistance");
 const backgroundColor = getGlobal("backgroundColor");
 const wallPalette = getGlobal("wallPalette");
 const getChunkKey = getGlobal("getChunkKey");
+const chunkSize = getGlobal("chunkSize");
 const getChunkWallColor = getGlobal("getChunkWallColor");
 const getWallVariant = getGlobal("getWallVariant");
+const getRoomPropCells = getGlobal("getRoomPropCells");
+const getRoomWindowCells = getGlobal("getRoomWindowCells");
+const getRoomFacadeForWall = getGlobal("getRoomFacadeForWall");
 const getWallColor = getGlobal("getWallColor");
 const side1Brightness = getGlobal("side1Brightness");
 const getDistanceBand = getGlobal("getDistanceBand");
@@ -430,6 +434,45 @@ test("D-45c room window placement is deterministic across negative chunk coordin
   }
 });
 
+test("D-47 room props are deterministic, archetype-specific and separate from windows", () => {
+  const restore = getGlobal(`(function () {
+    const oldGetCell = getCell;
+    const oldRooms = new Map(roomsByChunk);
+    getCell = function () { return 1; };
+    return function () {
+      getCell = oldGetCell;
+      roomsByChunk.clear();
+      for (const [key, rooms] of oldRooms) roomsByChunk.set(key, rooms);
+    };
+  })()`);
+  try {
+    const archetypes = ["classroom", "laboratory", "office"];
+    for (const [index, archetype] of archetypes.entries()) {
+      const room = { x: -13 + index * 16, y: -13, width: 8, height: 8, archetype };
+      getGlobal(`roomsByChunk.set(
+        getChunkKey(Math.floor(${room.x} / chunkSize), Math.floor(${room.y} / chunkSize)),
+        [${JSON.stringify(room)}])`);
+      const first = getGlobal(`JSON.stringify(getRoomPropCells(${JSON.stringify(room)}))`);
+      const second = getGlobal(`JSON.stringify(getRoomPropCells(${JSON.stringify(room)}))`);
+      assert.equal(first, second);
+      const props = JSON.parse(first);
+      assert.equal(props.length, 1);
+      assert.equal(props[0].variant, index + 3);
+      assert.ok(getWallVariant(props[0].x, props[0].y,
+        props[0].x === room.x - 1 || props[0].x === room.x + room.width ? 0 : 1) > 2);
+      for (const window of getRoomWindowCells(room)) {
+        assert.notDeepEqual({ x: props[0].x, y: props[0].y }, window);
+        assert.notEqual(getRoomFacadeForWall(room, props[0].x, props[0].y),
+          getRoomFacadeForWall(room, window.x, window.y));
+      }
+      assert.ok(props[0].x < 0 || props[0].y < 0);
+    }
+    assert.deepEqual(Array.from(getRoomPropCells({ x: 3, y: 3, width: 6, height: 6 })), []);
+  } finally {
+    restore();
+  }
+});
+
 test("D-45c window variants keep the shared plaster wall and use an inset horizontal opening", () => {
   const restoreDocument = getGlobal(`(function () {
     const hadDocument = typeof document !== "undefined";
@@ -497,6 +540,36 @@ test("D-45c window variants keep the shared plaster wall and use an inset horizo
       && rect.x + rect.width <= 64 && rect.y + rect.height <= 64));
   } finally {
     restoreDocument();
+  }
+});
+
+test("D-47 procedural room props stay inside the wall and above the accent bands", () => {
+  const drawFunctions = ["drawClassroomProp", "drawLaboratoryProp", "drawOfficeProp"];
+  const drawsByArchetype = drawFunctions.map((drawFunction) => JSON.parse(getGlobal(`
+    (function () {
+      wallTextureDraws = [];
+      const context = {
+        fillStyle: "",
+        fillRect: function (x, y, width, height) {
+          wallTextureDraws.push({
+            color: this.fillStyle,
+            x: x,
+            y: y,
+            width: width,
+            height: height
+          });
+        }
+      };
+      ${drawFunction}(context);
+      return JSON.stringify(wallTextureDraws);
+    })()
+  `)));
+  assert.equal(new Set(drawsByArchetype.map((draws) =>
+    JSON.stringify(draws))).size, 3);
+  for (const draws of drawsByArchetype) {
+    assert.ok(draws.length > 0);
+    assert.ok(draws.every((rect) => rect.x >= 0 && rect.y >= 0
+      && rect.x + rect.width <= 64 && rect.y + rect.height <= 48));
   }
 });
 
