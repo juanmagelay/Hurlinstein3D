@@ -185,7 +185,8 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-55 | Let enemies investigate nearby gunshots | P2 | 4 | D-52, D-13c, D-41b | done |
 | D-57 | Let alerted enemies share a bounded alert | P2 | 4 | D-53, D-55 | done |
 | D-58 | Add local enemy navigation and prevent doorway deadlocks | P2 | 4 | D-53, D-27e | done |
-| D-59 | Give the boss distinct behavior phases | P2 | 4 | D-19c, D-21c, D-53 | pending |
+| D-59a | Give the boss distinct behavior phases | P2 | 4 | D-19c, D-21c, D-53 | done |
+| D-59b | Read the boss phase: reused roar and deeper tint | P2 | 4 | D-59a | done |
 | D-60a | Replace landmark classrooms with infirmaries | P1 | 4 | D-49 | done |
 | D-60b | Add a persistent healing kit to each infirmary | P1 | 4 | D-60a | done |
 | D-61 | Correct shadow-ray origin artifacts | P1 | 4 | D-10 | pending |
@@ -2953,19 +2954,35 @@ Decisions:
 - A cell held by another enemy's body is not passed, which routes crowds through free lanes; the movement spacing still decides the final positions.
 - A jammed chase yields after a second: it steps to the nearest free cell that does not get closer to the player, or keeps waiting when there is none. An investigating enemy keeps the D-53 give-up as its yield.
 
-## D-59: Give the boss distinct behavior phases
+## D-59a: Give the boss distinct behavior phases
 
 Acceptance criteria:
-- The boss changes behavior at documented health or encounter milestones instead of relying only on larger size, health and contact damage.
-- Each phase has a readable cue and remains fair at the current player movement and projectile speeds.
+- The boss changes behavior at documented health milestones instead of relying only on larger size, health and contact damage.
+- The attack behavior remains fair at the current player movement and projectile speeds.
 - The boss continues to use existing collision, damage, death and victory rules.
 - Tests cover phase transitions, repeated hits and boss reset or respawn.
 
-Files: `js/enemies.js`, `js/renderer.js` or `js/hud.js`, tests.
+Files: `js/enemies.js`, tests.
 
 Decisions:
 - Define the phase count, triggers and attack behavior before implementation.
+- Team decision: three phases by health milestone, full above 3, wounded at 3 and 2, desperate at 1.
+- Team decision: the chase speed grows per phase, 2, 2.5 and 3 cells per second, always under the player's 3.125 so the boss stays outrunnable. Contact damage, collision, death and victory rules are untouched.
+- The phase is derived from health, never stored: a respawned boss keeps it, a fresh one starts full, and an admin panel health change re-derives it for free.
+- The hit that crosses a milestone reuses the appear roar; repeated hits inside a phase and the killing hit never roar.
+
+## D-59b: Read the boss phase: reused roar and deeper tint
+
+Acceptance criteria:
+- Each phase has a readable cue with no new boss art or audio.
+- The cue works in the sprite mode and the flat color mode.
+- Tests cover the tint per phase and the unchanged regular enemy tint.
+
+Files: `js/renderer.js`, tests.
+
+Decisions:
 - Do not add new boss art or audio until the behavior is approved.
+- The tint deepens with each phase from the usual boss crimson to a hot red, one table for both render modes; the roar of D-59a is the audible half of the cue.
 
 ## Desirables
 

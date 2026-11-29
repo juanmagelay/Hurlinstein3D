@@ -1630,6 +1630,16 @@ function getVisibleEnemies(player, includeDying = false) {
   return visible;
 }
 
+// D-59: the boss tint deepens with every phase, so the fight reads from a
+// distance with no new art. Phase 0 keeps the usual boss crimson.
+const bossPhaseTints = [bossColor, 0xd41f26, 0xff2e2e];
+
+// D-21b: a regular enemy keeps its sprite white; D-59: the boss is tinted,
+// deeper as its phase rises.
+function getEnemyBaseTint(enemy) {
+  return enemy.isBoss ? bossPhaseTints[getBossPhase(enemy.health)] : 0xffffff;
+}
+
 // D-04c2: draws every enemy in view, standing on the floor (D-21b) and hidden
 // strip by strip behind nearer walls. With useEnemySprites and the sprite pool
 // it draws the Husk Mutant sprite; otherwise an amber rectangle, the flat color
@@ -1655,7 +1665,8 @@ function drawEnemies(graphics, camera, enemyStrips) {
     if (drawEnd <= drawStart) {
       continue;
     }
-    const color = enemy.color ?? enemyColor;
+    // D-59: the boss keeps its phase tint in the flat mode too
+    const color = enemy.isBoss ? bossPhaseTints[getBossPhase(enemy.health)] : (enemy.color ?? enemyColor);
     let rects = rectsByColor.get(color);
     if (rects === undefined) {
       rects = [];
@@ -1687,7 +1698,7 @@ function drawTexturedEnemies(camera, enemyStrips) {
   for (const { enemy, transformX, depth, dying } of getVisibleEnemies(camera, true)) {
     const look = getEnemySpriteLook(enemy, dying);
     const box = getStandingSpriteBox(transformX, depth, look.worldWidth, look.worldHeight, camera);
-    const baseTint = enemy.isBoss ? bossColor : 0xffffff;
+    const baseTint = getEnemyBaseTint(enemy);
     const tint = shadeColor(baseTint, getDistanceBrightness(depth));
     for (const x of getVisibleStripXs(box, depth)) {
       if (nextSprite < 0) {

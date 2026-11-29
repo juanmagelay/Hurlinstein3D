@@ -141,6 +141,48 @@ test("the boss spawns when the kill count reaches the target", () => {
   assert.notEqual(findBoss(world), null);
 });
 
+test("D-59 the boss phase follows the health milestones", () => {
+  const world = loadScripts();
+  const getBossPhase = world("getBossPhase");
+  assert.equal(getBossPhase(5), 0);
+  assert.equal(getBossPhase(4), 0);
+  assert.equal(getBossPhase(3), 1);
+  assert.equal(getBossPhase(2), 1);
+  assert.equal(getBossPhase(1), 2);
+});
+
+test("D-59 the boss chases faster in each phase, always under the player", () => {
+  const world = loadScripts();
+  const getChaseStep = world("getChaseStep");
+  const player = { posX: 10.5, posY: 5.5 };
+  const boss = { posX: 5.5, posY: 5.5, isBoss: true, health: 5 };
+
+  assert.equal(getChaseStep(boss, player, 1), 2 / 60);
+  boss.health = 3;
+  assert.equal(getChaseStep(boss, player, 1), 2.5 / 60);
+  boss.health = 1;
+  assert.equal(getChaseStep(boss, player, 1), 3 / 60);
+
+  // The player walks moveSpeed per tick, so every phase can be outrun
+  assert.ok(3 / 60 < world("moveSpeed"));
+});
+
+test("D-59 a fresh boss starts full, a respawned one keeps its phase", () => {
+  const world = loadScripts();
+  const spawnBoss = world("spawnBoss");
+  const first = spawnBoss(world("player"));
+  assert.equal(world("getBossPhase")(first.health), 0);
+
+  // Hurt it into the wounded phase, then let the player move so the same
+  // boss is brought back near them
+  first.health = 3;
+  const movedPlayer = { posX: 56.5, posY: 8.5 };
+  const second = spawnBoss(movedPlayer);
+
+  assert.equal(second, first);
+  assert.equal(world("getBossPhase")(second.health), 1);
+});
+
 test("D-39c: killing the boss sets the victory state once it lies on the floor", () => {
   const world = makeShotWorld();
   const player = world("player");

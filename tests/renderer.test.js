@@ -1391,6 +1391,20 @@ test("D-21b: an enemy ahead is drawn as sprite strips standing on the floor", ()
   assert.equal(byX.get(680).texture, 32);
 });
 
+test("D-59 the boss tint deepens with each phase, the regular stays white", () => {
+  const getEnemyBaseTint = getGlobal("getEnemyBaseTint");
+  const bossPhaseTints = getGlobal("bossPhaseTints");
+
+  assert.equal(getEnemyBaseTint({ isBoss: true, health: 5 }), bossPhaseTints[0]);
+  assert.equal(getEnemyBaseTint({ isBoss: true, health: 3 }), bossPhaseTints[1]);
+  assert.equal(getEnemyBaseTint({ isBoss: true, health: 1 }), bossPhaseTints[2]);
+  assert.equal(getEnemyBaseTint({ isBoss: false, health: 1 }), 0xffffff);
+  assert.notEqual(bossPhaseTints[0], bossPhaseTints[1]);
+  assert.notEqual(bossPhaseTints[1], bossPhaseTints[2]);
+  // The full phase keeps the crimson the boss always had
+  assert.equal(bossPhaseTints[0], getGlobal("bossColor"));
+});
+
 test("D-21b: the nearer enemy takes the top sprites and the pool drops the farthest", () => {
   resetSpriteDepthBuffer();
   // The far one, 6 cells ahead, is listed first; drawing sorts them anyway

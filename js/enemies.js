@@ -279,13 +279,33 @@ function updateChase(enemy, player, deltaTime) {
   }
 }
 
+// D-59: the boss chase speed of each phase, in cells per second. Team
+// decision: it grows with every phase but stays under the player's 3.125
+// cells per second, so even a desperate boss can be outrun, barely.
+const bossPhaseChaseSpeeds = [2, 2.5, 3];
+
+// D-59: the boss phase for its current health: full above 3, wounded at 3
+// and 2, desperate at 1. Team decision. The phase is derived, never stored,
+// so a respawned boss keeps it and a fresh one starts full.
+function getBossPhase(health) {
+  if (health > 3) {
+    return 0;
+  }
+  if (health > 1) {
+    return 1;
+  }
+  return 2;
+}
+
 // D-27b / TDD 2.3.2: the step is cut to what is left until enemyStopDistance,
 // so the enemy stops in front of the player and never walks into its body.
 // The move is along the line to the player, so it never ends closer than that.
+// D-59: the boss runs at its phase speed.
 function getChaseStep(enemy, player, deltaTime) {
+  const speed = enemy.isBoss ? bossPhaseChaseSpeeds[getBossPhase(enemy.health)] / ticksPerSecond : enemyChaseSpeed;
   const distance = Math.hypot(player.posX - enemy.posX, player.posY - enemy.posY);
   const room = Math.max(0, distance - enemyStopDistance);
-  return Math.min(enemyChaseSpeed * deltaTime, room);
+  return Math.min(speed * deltaTime, room);
 }
 
 // D-53: losing sight for a full second sends the enemy to look where it last
@@ -830,6 +850,11 @@ function removeEnemyFromChunk(enemy) {
 // the game). D-39f: a hit sprays a few drops and a death sprays more.
 // D-41d / D-41f: each plays its sound from where the enemy is.
 function damageEnemy(target, player) {
+  // D-59: the hit that crosses into the next boss phase roars the change,
+  // reusing the sound that already announces the boss
+  if (target.isBoss && getBossPhase(target.health - 1) !== getBossPhase(target.health)) {
+    playSound("bossAppear");
+  }
   target.health -= 1;
   if (target.health > 0) {
     sprayBlood(target, player, bloodDropsPerHit);

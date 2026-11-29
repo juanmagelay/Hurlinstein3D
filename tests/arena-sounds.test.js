@@ -95,7 +95,8 @@ test("a hit and a kill play their sounds from where the enemy is", () => {
 test("the boss plays the enemy sounds slower, so deeper", () => {
   const { world, played } = makeSoundWorld();
   const player = world("player");
-  const boss = addEnemy(world, player.posX + 2, player.posY, { isBoss: true, health: 2 });
+  // Full health, so the hit stays inside phase 0 and plays only the grunt
+  const boss = addEnemy(world, player.posX + 2, player.posY, { isBoss: true, health: 5 });
   world("damageEnemy")(boss, player);
   assert.equal(played[0].name, "enemyHit");
   assert.equal(played[0].options.rate, world("bossSoundRate"));
@@ -115,6 +116,26 @@ test("the boss roars when it appears", () => {
   const { world, names } = makeSoundWorld();
   world("spawnBoss")(world("player"));
   assert.deepEqual(names(), ["bossAppear"]);
+});
+
+test("D-59 the boss roars once at each phase change, never inside a phase", () => {
+  const { world, names } = makeSoundWorld();
+  const player = world("player");
+  const boss = addEnemy(world, player.posX + 2, player.posY, { isBoss: true, health: 5 });
+
+  world("damageEnemy")(boss, player);   // 5 -> 4, still full
+  assert.deepEqual(names(), ["enemyHit"]);
+  world("damageEnemy")(boss, player);   // 4 -> 3, into wounded
+  assert.deepEqual(names(), ["enemyHit", "bossAppear", "enemyHit"]);
+  world("damageEnemy")(boss, player);   // 3 -> 2, still wounded
+  assert.deepEqual(names(), ["enemyHit", "bossAppear", "enemyHit", "enemyHit"]);
+  world("damageEnemy")(boss, player);   // 2 -> 1, into desperate
+  assert.deepEqual(names(), ["enemyHit", "bossAppear", "enemyHit", "enemyHit", "bossAppear", "enemyHit"]);
+
+  // The killing hit adds only the death, never a third roar
+  world("damageEnemy")(boss, player);
+  assert.equal(names().filter((name) => name === "bossAppear").length, 2);
+  assert.equal(names()[names().length - 1], "enemyDeath");
 });
 
 test("each foot strike plays a step, left at phase 1 and right at phase 2", () => {
