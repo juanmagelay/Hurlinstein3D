@@ -181,7 +181,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-50 | Vary room lighting by archetype | P2 | 4 | D-46, D-45d | done |
 | D-52 | Remember the player's last seen position | P1 | 4 | D-05b | done |
 | D-53 | Investigate the last seen position before returning to patrol | P1 | 4 | D-52 | done |
-| D-54 | Give enemies multi-point patrol routes through rooms | P2 | 4 | D-46, D-05 | pending |
+| D-54 | Give enemies multi-point patrol routes through rooms | P2 | 4 | D-46, D-05 | done |
 | D-55 | Let enemies investigate nearby gunshots | P2 | 4 | D-52, D-13c, D-41b | pending |
 | D-56 | Add a vision cone and a readable detection delay | P2 | 4 | D-05b, D-52 | pending |
 | D-57 | Let alerted enemies share a bounded alert | P2 | 4 | D-53, D-55 | pending |
@@ -2896,6 +2896,9 @@ Files: `js/enemies.js`, `js/world.js`, tests.
 Decisions:
 - Keep patrol routes inside their assigned room initially; corridor patrol is out of scope.
 - Investigation and chase temporarily take precedence over patrol.
+- A room route is a loop: the enemy's own cell plus two to four more room cells, three to five points in all, drawn with the spawn's partial shuffle so the same seed repeats the route.
+- Rooms are carved rectangles, so every point is air and the straight steps between points stay inside the room; the slide movement keeps the body off the walls, and the D-53 stuck cutoff re-routes a patrol pressed by another body.
+- Corridor enemies keep the two-cell pace of D-05a. The route now lives in one `patrolRoute` array with a `patrolTargetIndex`; a two-point loop reproduces the old oscillation exactly.
 
 ## D-55: Let enemies investigate nearby gunshots
 

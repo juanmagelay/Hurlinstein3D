@@ -302,28 +302,72 @@ function updateInvestigate(enemy, player, deltaTime) {
   }
 }
 
-// A patrol route is two air cell centers: the enemy's own cell and one random
-// neighbour. With no open neighbour it stays idle instead of pacing a wall.
+// D-54: the room an enemy lives in, if its cell is inside one. It reads the
+// cached room list like the renderer does; a live enemy's chunk is always
+// generated, so this never forces a generation.
+function getEnemyRoom(enemy) {
+  const cx = Math.floor(enemy.cellX / chunkSize);
+  const cy = Math.floor(enemy.cellY / chunkSize);
+  const rooms = roomsByChunk.get(getChunkKey(cx, cy)) || [];
+  return rooms.find((room) =>
+    enemy.cellX >= room.x && enemy.cellX < room.x + room.width &&
+    enemy.cellY >= room.y && enemy.cellY < room.y + room.height) || null;
+}
+
+// A patrol route is a loop of air cell centers, walked one point after the
+// other. A corridor enemy paces its own cell and one neighbour (D-05a); a room
+// enemy walks three to five points of its room (D-54). With no route to walk
+// it stays idle instead of pacing a wall.
 function startPatrol(enemy) {
-  const neighbour = choosePatrolNeighbour(enemy);
-  if (neighbour === null) {
+  const room = getEnemyRoom(enemy);
+  const route = room === null ? buildCorridorPatrolRoute(enemy) : buildRoomPatrolRoute(enemy, room);
+  if (route === null || route.length < 2) {
     enemy.state = "idle";
     enemy.stateTime = 0;
     return;
   }
-  enemy.patrolA = { x: enemy.cellX + 0.5, y: enemy.cellY + 0.5 };
-  enemy.patrolB = neighbour;
-  enemy.patrolTargetIsB = true;
+  enemy.patrolRoute = route;
+  enemy.patrolTargetIndex = 1;
   enemy.state = "patrol";
   enemy.stateTime = 0;
   enemy.patrolStuckTime = 0;
+}
+
+// D-05a: the corridor route, the enemy's own cell and one open neighbour
+function buildCorridorPatrolRoute(enemy) {
+  const neighbour = choosePatrolNeighbour(enemy);
+  if (neighbour === null) {
+    return null;
+  }
+  return [{ x: enemy.cellX + 0.5, y: enemy.cellY + 0.5 }, neighbour];
+}
+
+// D-54: the room route, a loop over the enemy's own cell plus two to four
+// more cells of the room, drawn without repeats with the same partial shuffle
+// the spawn uses, so the same seed walks the same route. Rooms are carved
+// rectangles, so every point is air and no step between points crosses a wall.
+function buildRoomPatrolRoute(enemy, room) {
+  const candidates = [];
+  for (let y = room.y; y < room.y + room.height; y += 1) {
+    for (let x = room.x; x < room.x + room.width; x += 1) {
+      if (x !== enemy.cellX || y !== enemy.cellY) {
+        candidates.push({ x: x + 0.5, y: y + 0.5 });
+      }
+    }
+  }
+  const picks = Math.min(2 + Math.floor(gameRandom() * 3), candidates.length);
+  const route = [{ x: enemy.cellX + 0.5, y: enemy.cellY + 0.5 }];
+  for (let index = 0; index < picks; index += 1) {
+    route.push(pickRandomCell(candidates, index));
+  }
+  return route;
 }
 
 // D-53: after the search, back to the route the enemy walked before the
 // chase, from wherever the search left it. Without a saved route it picks a
 // fresh one around the current cell.
 function resumePatrol(enemy) {
-  if (enemy.patrolA && enemy.patrolB) {
+  if (enemy.patrolRoute) {
     enemy.state = "patrol";
     enemy.stateTime = 0;
     enemy.patrolStuckTime = 0;
@@ -356,7 +400,7 @@ function updatePatrol(enemy, player, deltaTime) {
     playEnemySound("enemyAlert", enemy, player);
     return;
   }
-  const target = enemy.patrolTargetIsB ? enemy.patrolB : enemy.patrolA;
+  const target = enemy.patrolRoute[enemy.patrolTargetIndex];
   const beforeX = enemy.posX;
   const beforeY = enemy.posY;
   moveEnemyToward(enemy, target, enemyPatrolSpeed * deltaTime);
@@ -373,7 +417,7 @@ function updatePatrol(enemy, player, deltaTime) {
   if (Math.abs(enemy.posX - target.x) < 0.001 && Math.abs(enemy.posY - target.y) < 0.001) {
     enemy.posX = target.x;
     enemy.posY = target.y;
-    enemy.patrolTargetIsB = !enemy.patrolTargetIsB;
+    enemy.patrolTargetIndex = (enemy.patrolTargetIndex + 1) % enemy.patrolRoute.length;
   }
 }
 

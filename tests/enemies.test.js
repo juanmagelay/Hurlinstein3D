@@ -9,6 +9,9 @@ const { loadScripts } = require("./load-scripts.js");
 const getGlobal = loadScripts();
 getGlobal("getCell = function (x, y) { return 0; }");
 getGlobal("gameRandom = function () { return 0; }");
+// D-54: the load-time spawn generates chunk (0, 0) with its rooms; these
+// tests model a corridor world, so no enemy may find a room route
+getGlobal("roomsByChunk.clear()");
 const updateEnemies = getGlobal("updateEnemies");
 const startPatrol = getGlobal("startPatrol");
 const hasLineOfSight = getGlobal("hasLineOfSight");
@@ -56,8 +59,8 @@ test("an idle enemy starts patrolling after two seconds", () => {
 
   updateEnemies(farPlayer, 1);
   assert.equal(enemy.state, "patrol");
-  assert.equal(enemy.patrolB.x, 6.5);
-  assert.equal(enemy.patrolB.y, 5.5);
+  assert.equal(enemy.patrolRoute[1].x, 6.5);
+  assert.equal(enemy.patrolRoute[1].y, 5.5);
 });
 
 test("patrolling covers one cell per second and keeps the registry in sync", () => {
@@ -80,31 +83,33 @@ test("patrol oscillates between the two route cells", () => {
 
   updateEnemies(farPlayer, ticksPerSecond);
   assert.equal(enemy.posX, 6.5);
-  assert.equal(enemy.patrolTargetIsB, false);
+  assert.equal(enemy.patrolTargetIndex, 0);
 
   updateEnemies(farPlayer, ticksPerSecond);
   assert.equal(enemy.posX, 5.5);
-  assert.equal(enemy.patrolTargetIsB, true);
+  assert.equal(enemy.patrolTargetIndex, 1);
 });
 
 test("D-30c: patrol choices repeat for the same world seed", () => {
   const firstWorld = loadScripts();
   firstWorld("getCell = function () { return 0; }");
   firstWorld("gameRandom = createRandom(9876)");
+  firstWorld("roomsByChunk.clear()");
   firstWorld("globalThis.patrolTestEnemy = { posX: 5.5, posY: 5.5, cellX: 5, cellY: 5, state: 'idle', stateTime: 0 }");
   firstWorld("enemiesByChunk.set(getChunkKey(0, 0), [patrolTestEnemy])");
   firstWorld("updateEnemies")({ posX: 5.5, posY: 37.5 }, firstWorld("enemyIdleTicks"));
-  const firstChoice = firstWorld("enemiesByChunk.get(getChunkKey(0, 0))[0].patrolB");
+  const firstChoice = firstWorld("enemiesByChunk.get(getChunkKey(0, 0))[0].patrolRoute[1]");
 
   const secondWorld = loadScripts();
   secondWorld("getCell = function () { return 0; }");
   secondWorld("gameRandom = createRandom(9876)");
+  secondWorld("roomsByChunk.clear()");
   secondWorld("globalThis.patrolTestEnemy = { posX: 5.5, posY: 5.5, cellX: 5, cellY: 5, state: 'idle', stateTime: 0 }");
   secondWorld("enemiesByChunk.set(getChunkKey(0, 0), [patrolTestEnemy])");
   secondWorld("updateEnemies")({ posX: 5.5, posY: 37.5 }, secondWorld("enemyIdleTicks"));
   assert.deepEqual(
     JSON.parse(JSON.stringify(firstChoice)),
-    JSON.parse(JSON.stringify(secondWorld("enemiesByChunk.get(getChunkKey(0, 0))[0].patrolB")))
+    JSON.parse(JSON.stringify(secondWorld("enemiesByChunk.get(getChunkKey(0, 0))[0].patrolRoute[1]")))
   );
 });
 
@@ -112,6 +117,7 @@ test("D-30c: patrol choices repeat for the same world seed", () => {
 const walledGlobal = loadScripts();
 walledGlobal("getCell = function (x, y) { return (x === 5 && y === 5) ? 0 : 1; }");
 walledGlobal("gameRandom = function () { return 0; }");
+walledGlobal("roomsByChunk.clear()");
 const walledUpdateEnemies = walledGlobal("updateEnemies");
 const walledChunks = walledGlobal("enemiesByChunk");
 const walledChunkKey = walledGlobal("getChunkKey");
@@ -144,6 +150,7 @@ const losGlobal = loadScripts();
 losGlobal("wallOn = false");
 losGlobal("getCell = function (x, y) { return (wallOn && x === 7 && y === 5) ? 1 : 0; }");
 losGlobal("gameRandom = function () { return 0; }");
+losGlobal("roomsByChunk.clear()");
 const losUpdateEnemies = losGlobal("updateEnemies");
 const losChunks = losGlobal("enemiesByChunk");
 const losChunkKey = losGlobal("getChunkKey");
@@ -195,9 +202,8 @@ test("an enemy in patrol starts chasing a player it can see", () => {
   losChunks.clear();
   const enemy = addLosEnemy();
   enemy.state = "patrol";
-  enemy.patrolA = { x: 5.5, y: 5.5 };
-  enemy.patrolB = { x: 6.5, y: 5.5 };
-  enemy.patrolTargetIsB = true;
+  enemy.patrolRoute = [{ x: 5.5, y: 5.5 }, { x: 6.5, y: 5.5 }];
+  enemy.patrolTargetIndex = 1;
   losSetWall(false);
 
   losUpdateEnemies(chasePlayer, 1);
@@ -353,17 +359,18 @@ test("D-53 after the search the enemy returns to the route it patrolled before",
   enemy.stateTime = 0;
   enemy.investigateStuckTime = 0;
   // The route it walked before the chase, west of the search spot
-  enemy.patrolA = { x: 2.5, y: 5.5 };
-  enemy.patrolB = { x: 3.5, y: 5.5 };
-  enemy.patrolTargetIsB = true;
+  enemy.patrolRoute = [{ x: 2.5, y: 5.5 }, { x: 3.5, y: 5.5 }];
+  enemy.patrolTargetIndex = 1;
   enemy.lastSeenPosition = { x: 6.5, y: 5.5 };
   losSetWall(true);
 
   losUpdateEnemies(chasePlayer, ticksPerSecond / 2);
   losUpdateEnemies(chasePlayer, 1);
   assert.equal(enemy.state, "patrol");
-  assert.deepEqual(JSON.parse(JSON.stringify(enemy.patrolA)), { x: 2.5, y: 5.5 });
-  assert.deepEqual(JSON.parse(JSON.stringify(enemy.patrolB)), { x: 3.5, y: 5.5 });
+  assert.deepEqual(JSON.parse(JSON.stringify(enemy.patrolRoute)), [
+    { x: 2.5, y: 5.5 },
+    { x: 3.5, y: 5.5 },
+  ]);
 
   // It walks back west instead of pacing the search spot
   losUpdateEnemies(chasePlayer, 30);
@@ -377,20 +384,121 @@ test("D-53 a patrol blocked on the way back re-routes around the wall", () => {
   enemy.stateTime = 0;
   enemy.patrolStuckTime = 0;
   // Its route lies beyond the wall at (7, 5)
-  enemy.patrolA = { x: 2.5, y: 5.5 };
-  enemy.patrolB = { x: 10.5, y: 5.5 };
-  enemy.patrolTargetIsB = true;
+  enemy.patrolRoute = [{ x: 2.5, y: 5.5 }, { x: 10.5, y: 5.5 }];
+  enemy.patrolTargetIndex = 1;
   losSetWall(true);
 
   let ticks = 0;
-  while (enemy.patrolB.x === 10.5 && ticks < 200) {
+  while (enemy.patrolRoute[1].x === 10.5 && ticks < 200) {
     losUpdateEnemies(chasePlayer, 1);
     ticks += 1;
   }
 
   assert.equal(enemy.state, "patrol");
-  assert.deepEqual(JSON.parse(JSON.stringify(enemy.patrolB)), { x: 5.5, y: 5.5 });
+  assert.deepEqual(JSON.parse(JSON.stringify(enemy.patrolRoute[1])), { x: 5.5, y: 5.5 });
   assert.ok(enemy.posX < 7, "the enemy crossed into the wall cell");
+});
+
+// D-54: one room from (2, 2) to (7, 7) with walls everywhere else, so a room
+// enemy has a bounded patrol area and the far player never interrupts.
+const roomWorld = loadScripts();
+roomWorld("getCell = function (x, y) { return (x >= 2 && x < 8 && y >= 2 && y < 8) ? 0 : 1; }");
+roomWorld("gameRandom = function () { return 0; }");
+roomWorld("roomsByChunk.set(getChunkKey(0, 0), [{ x: 2, y: 2, width: 6, height: 6, archetype: 'classroom' }])");
+const roomUpdateEnemies = roomWorld("updateEnemies");
+const roomStartPatrol = roomWorld("startPatrol");
+const roomCanEnemyStandAt = roomWorld("canEnemyStandAt");
+const roomGetCell = roomWorld("getCell");
+const roomPlayer = { posX: 5.5, posY: 37.5 };
+
+function addRoomEnemy() {
+  roomWorld(`globalThis.roomEnemy = {
+    id: 4,
+    posX: 3.5,
+    posY: 3.5,
+    cellX: 3,
+    cellY: 3,
+    chunkX: 0,
+    chunkY: 0,
+    width: 0.3,
+    height: 0.6,
+    state: "idle",
+    stateTime: 0,
+  }`);
+  roomWorld("enemiesByChunk.set(getChunkKey(0, 0), [roomEnemy])");
+  return roomWorld("roomEnemy");
+}
+
+test("D-54 a room enemy patrols a loop of distinct air cells inside its room", () => {
+  const enemy = addRoomEnemy();
+  roomStartPatrol(enemy);
+
+  const route = enemy.patrolRoute;
+  assert.ok(route.length > 2, "the route needs more than two points");
+  assert.deepEqual(JSON.parse(JSON.stringify(route)), [
+    { x: 3.5, y: 3.5 },
+    { x: 2.5, y: 2.5 },
+    { x: 3.5, y: 2.5 },
+  ]);
+  assert.equal(enemy.patrolTargetIndex, 1);
+
+  const points = new Set();
+  for (const point of route) {
+    assert.equal(roomGetCell(Math.floor(point.x), Math.floor(point.y)), 0);
+    assert.ok(point.x >= 2.5 && point.x < 8 && point.y >= 2.5 && point.y < 8);
+    points.add(`${point.x},${point.y}`);
+  }
+  assert.equal(points.size, route.length);
+});
+
+test("D-54 the enemy completes the room route without entering a wall", () => {
+  const enemy = addRoomEnemy();
+  roomStartPatrol(enemy);
+  const route = enemy.patrolRoute;
+
+  const visited = new Set();
+  let ticks = 0;
+  while (!(visited.has(0) && visited.size === route.length) && ticks < 600) {
+    roomUpdateEnemies(roomPlayer, 1);
+    ticks += 1;
+    assert.equal(roomCanEnemyStandAt(enemy.posX, enemy.posY), true);
+    const at = route.findIndex((point) => point.x === enemy.posX && point.y === enemy.posY);
+    if (at !== -1) {
+      visited.add(at);
+    }
+  }
+
+  assert.ok(visited.has(0), "the enemy never closed the loop");
+  assert.equal(visited.size, route.length, "the enemy never completed the route");
+});
+
+test("D-54 room routes repeat for the same seed", () => {
+  const makeRoute = () => {
+    const world = loadScripts();
+    world("getCell = function (x, y) { return (x >= 2 && x < 8 && y >= 2 && y < 8) ? 0 : 1; }");
+    world("gameRandom = createRandom(9876)");
+    world("roomsByChunk.set(getChunkKey(0, 0), [{ x: 2, y: 2, width: 6, height: 6, archetype: 'classroom' }])");
+    world(`globalThis.seedRouteEnemy = {
+      id: 5,
+      posX: 3.5,
+      posY: 3.5,
+      cellX: 3,
+      cellY: 3,
+      chunkX: 0,
+      chunkY: 0,
+      width: 0.3,
+      height: 0.6,
+      state: "idle",
+      stateTime: 0,
+    }`);
+    world("enemiesByChunk.set(getChunkKey(0, 0), [seedRouteEnemy])");
+    world("startPatrol")(world("seedRouteEnemy"));
+    return JSON.parse(JSON.stringify(world("seedRouteEnemy.patrolRoute")));
+  };
+
+  const first = makeRoute();
+  assert.ok(first.length >= 3 && first.length <= 5);
+  assert.deepEqual(makeRoute(), first);
 });
 
 test("D-52 reset clears an enemy's remembered player position", () => {
