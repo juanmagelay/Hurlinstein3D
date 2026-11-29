@@ -28,6 +28,16 @@ const enemyHearingRange = 10;
 // D-57: how far an enemy's shout reaches, in cells. A shout carries less than
 // a shotgun blast, crosses walls like any sound, and never bounces onward.
 const enemyAlertShareDistance = 8;
+// D-58: bounded local navigation. The search stays within this many cells of
+// the enemy, so it always ends quickly and never builds a global graph of the
+// infinite world. Team decision: a square window of eight cells.
+const enemyNavigationRadius = 8;
+// D-58: a fully blocked chase steps aside after this long, so a doorway jam
+// resolves instead of pressing forever
+const enemyNavStuckTicks = ticksPerSecond;
+// D-58: the four orthogonal neighbours in the tie-break order north, east,
+// south, west. Y grows downward, so north is Y minus one.
+const navigationNeighbourOffsets = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 // TDD 6.6: the enemy keeps half its width away from walls, so its body never
 // crosses a wall even when it cuts a corner
 const enemyCollisionRadius = enemyWidth / 2;
@@ -235,13 +245,34 @@ function updateEnemyLastSeenPosition(enemy, player) {
   return true;
 }
 
+// D-05b: chase follows the player while the sight holds. D-58: a fully
+// blocked line takes a bounded detour, and a full second pressed into a jam
+// makes the enemy step aside, so a group never blocks a doorway for good.
 function updateChase(enemy, player, deltaTime) {
   if (updateEnemyLastSeenPosition(enemy, player)) {
     enemy.stateTime = 0;
-    moveEnemyToward(enemy, { x: player.posX, y: player.posY }, getChaseStep(enemy, player, deltaTime));
+    // D-58: finish the side step first: the jam only clears when one yields
+    if (enemy.stepAsideTarget) {
+      moveEnemyToward(enemy, enemy.stepAsideTarget, getChaseStep(enemy, player, deltaTime));
+      updateEnemyCell(enemy);
+      if (Math.abs(enemy.posX - enemy.stepAsideTarget.x) < 0.001 &&
+          Math.abs(enemy.posY - enemy.stepAsideTarget.y) < 0.001) {
+        enemy.stepAsideTarget = null;
+      }
+      return;
+    }
+    if (moveEnemyWithNavigation(enemy, { x: player.posX, y: player.posY }, getChaseStep(enemy, player, deltaTime))) {
+      enemy.navStuckTime = 0;
+    } else {
+      enemy.navStuckTime += deltaTime;
+      if (enemy.navStuckTime >= enemyNavStuckTicks) {
+        startStepAside(enemy, player);
+      }
+    }
     updateEnemyCell(enemy);
     return;
   }
+  enemy.stepAsideTarget = null;
   enemy.stateTime += deltaTime;
   if (enemy.stateTime >= enemyLoseSightTicks) {
     startInvestigate(enemy);
@@ -278,6 +309,7 @@ function updateInvestigate(enemy, player, deltaTime) {
   if (updateEnemyLastSeenPosition(enemy, player)) {
     enemy.state = "chase";
     enemy.stateTime = 0;
+    enemy.navStuckTime = 0;
     shareSightingWithNeighbours(enemy, player);
     return;
   }
@@ -293,7 +325,7 @@ function updateInvestigate(enemy, player, deltaTime) {
   }
   const beforeX = enemy.posX;
   const beforeY = enemy.posY;
-  moveEnemyToward(enemy, target, enemyInvestigateSpeed * deltaTime);
+  moveEnemyWithNavigation(enemy, target, enemyInvestigateSpeed * deltaTime);
   updateEnemyCell(enemy);
   if (enemy.posX === beforeX && enemy.posY === beforeY) {
     enemy.investigateStuckTime += deltaTime;
@@ -455,6 +487,7 @@ function updatePatrol(enemy, player, deltaTime) {
   if (updateEnemyLastSeenPosition(enemy, player)) {
     enemy.state = "chase";
     enemy.stateTime = 0;
+    enemy.navStuckTime = 0;
     playEnemySound("enemyAlert", enemy, player);
     shareSightingWithNeighbours(enemy, player);
     return;
@@ -542,6 +575,200 @@ function canEnemyStandAt(posX, posY) {
     }
   }
   return true;
+}
+
+// D-58: squared distance between two cells, to compare without a root
+// (CLAUDE.md 4.2)
+function navigationDistanceSquared(x1, y1, x2, y2) {
+  const dx = x1 - x2;
+  const dy = y1 - y2;
+  return dx * dx + dy * dy;
+}
+
+// D-58: a cell the enemy may route through: air, and no other enemy's body
+// registered on it. Bodies are coarse blockers; the movement spacing still
+// decides the final positions.
+function isNavigationCellFree(enemy, cellX, cellY) {
+  if (getCell(cellX, cellY) !== 0) {
+    return false;
+  }
+  for (const other of getEnemiesAtCell(cellX, cellY)) {
+    if (other !== enemy) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// D-58: the passable neighbours of a cell, closest to the goal first, ties
+// broken north, east, south, west. The order only breaks ties: every step
+// costs the same, so the route found is still a shortest one.
+function getNavigationNeighbours(enemy, cell, startX, startY, goalX, goalY) {
+  const neighbours = [];
+  for (let index = 0; index < navigationNeighbourOffsets.length; index += 1) {
+    const x = cell.x + navigationNeighbourOffsets[index][0];
+    const y = cell.y + navigationNeighbourOffsets[index][1];
+    if (Math.abs(x - startX) > enemyNavigationRadius || Math.abs(y - startY) > enemyNavigationRadius) {
+      continue;
+    }
+    if (!isNavigationCellFree(enemy, x, y)) {
+      continue;
+    }
+    const distance = navigationDistanceSquared(x, y, goalX, goalY);
+    neighbours.push({ x, y, prev: cell, distance, order: distance * 4 + index });
+  }
+  neighbours.sort((first, second) => first.order - second.order);
+  return neighbours;
+}
+
+// D-58: the first step of a bounded breadth first search over air cells.
+// Walls and cells held by another enemy's body do not pass, so the route
+// bends around corners and jams. When the goal cannot be reached the search
+// steps toward the closest reachable cell, so a distant target keeps its
+// direction as the window moves with the enemy. Returns null when the enemy
+// stands on the goal's cell or has nowhere to go.
+function getNavigationWaypoint(enemy, targetX, targetY) {
+  const startX = Math.floor(enemy.posX);
+  const startY = Math.floor(enemy.posY);
+  const goalX = Math.floor(targetX);
+  const goalY = Math.floor(targetY);
+  if (startX === goalX && startY === goalY) {
+    return null;
+  }
+
+  const start = { x: startX, y: startY, prev: null };
+  const visited = new Map();
+  visited.set(getChunkKey(startX, startY), start);
+  const queue = [start];
+  let head = 0;
+  let best = start;
+  let bestDistance = navigationDistanceSquared(startX, startY, goalX, goalY);
+
+  while (head < queue.length) {
+    const cell = queue[head];
+    head += 1;
+    if (cell.x === goalX && cell.y === goalY) {
+      best = cell;
+      break;
+    }
+    for (const neighbour of getNavigationNeighbours(enemy, cell, startX, startY, goalX, goalY)) {
+      const key = getChunkKey(neighbour.x, neighbour.y);
+      if (visited.has(key)) {
+        continue;
+      }
+      visited.set(key, neighbour);
+      queue.push(neighbour);
+      if (neighbour.distance < bestDistance) {
+        bestDistance = neighbour.distance;
+        best = neighbour;
+      }
+    }
+  }
+
+  let step = best;
+  if (step.prev === null) {
+    return null;
+  }
+  while (step.prev.prev !== null) {
+    step = step.prev;
+  }
+  return { x: step.x + 0.5, y: step.y + 0.5 };
+}
+
+// D-58: straight first; only a fully blocked line takes the bounded search.
+// The found step sticks until its cell is reached, so the detour is walked
+// instead of fighting the straight pull every tick, and the waypoint is
+// dropped when the target moves to another cell. Returns false when nothing
+// moved. A step of zero means the enemy already stands at the stop distance:
+// that is the goal, not a jam.
+function moveEnemyWithNavigation(enemy, target, step) {
+  if (step <= 0) {
+    return true;
+  }
+  const goalX = Math.floor(target.x);
+  const goalY = Math.floor(target.y);
+  const beforeX = enemy.posX;
+  const beforeY = enemy.posY;
+
+  if (enemy.navWaypoint && enemy.navWaypoint.goalX === goalX && enemy.navWaypoint.goalY === goalY) {
+    moveEnemyToward(enemy, enemy.navWaypoint, step);
+    // D-58: the detour completes at the waypoint's center. Dropping it at the
+    // cell edge leaves the enemy grinding the wall face it meant to avoid.
+    if (Math.abs(enemy.posX - enemy.navWaypoint.x) < 0.001 &&
+        Math.abs(enemy.posY - enemy.navWaypoint.y) < 0.001) {
+      enemy.navWaypoint = null;
+    }
+    return enemy.posX !== beforeX || enemy.posY !== beforeY;
+  }
+  enemy.navWaypoint = null;
+
+  moveEnemyToward(enemy, target, step);
+  if (enemy.posX !== beforeX || enemy.posY !== beforeY) {
+    return true;
+  }
+  const waypoint = getNavigationWaypoint(enemy, target.x, target.y);
+  if (waypoint === null) {
+    return false;
+  }
+  enemy.navWaypoint = { x: waypoint.x, y: waypoint.y, goalX, goalY };
+  moveEnemyToward(enemy, enemy.navWaypoint, step);
+  return enemy.posX !== beforeX || enemy.posY !== beforeY;
+}
+
+// D-58: the cells of one ring, in a fixed scan order: the north row west to
+// east, then the east, south and west sides, so the same ring always yields
+// the same side cell.
+function getRingOffsets(ring) {
+  const offsets = [];
+  for (let dx = -ring + 1; dx <= ring; dx += 1) {
+    offsets.push([dx, -ring]);
+  }
+  for (let dy = -ring + 1; dy <= ring; dy += 1) {
+    offsets.push([ring, dy]);
+  }
+  for (let dx = ring - 1; dx >= -ring; dx -= 1) {
+    offsets.push([dx, ring]);
+  }
+  for (let dy = ring - 1; dy >= -ring; dy -= 1) {
+    offsets.push([-ring, dy]);
+  }
+  return offsets;
+}
+
+// D-58: a side cell for a jammed chase: the nearest free cell that does not
+// get closer to the player, ring by ring in the fixed scan order. With no such
+// cell the enemy keeps waiting where it is.
+function findStepAsideCell(enemy, playerX, playerY) {
+  const startX = Math.floor(enemy.posX);
+  const startY = Math.floor(enemy.posY);
+  const goalX = Math.floor(playerX);
+  const goalY = Math.floor(playerY);
+  const current = navigationDistanceSquared(startX, startY, goalX, goalY);
+  for (let ring = 1; ring <= enemyNavigationRadius; ring += 1) {
+    for (const [offsetX, offsetY] of getRingOffsets(ring)) {
+      const x = startX + offsetX;
+      const y = startY + offsetY;
+      if (navigationDistanceSquared(x, y, goalX, goalY) < current) {
+        continue;
+      }
+      if (!isNavigationCellFree(enemy, x, y)) {
+        continue;
+      }
+      return { x: x + 0.5, y: y + 0.5 };
+    }
+  }
+  return null;
+}
+
+// D-58: pressed for a full second, the chase yields: it steps to the nearest
+// free cell that does not get closer to the player and holds there, out of
+// the doorway, until the blocker clears.
+function startStepAside(enemy, player) {
+  enemy.navStuckTime = 0;
+  const aside = findStepAsideCell(enemy, player.posX, player.posY);
+  if (aside !== null) {
+    enemy.stepAsideTarget = aside;
+  }
 }
 
 // D-05a: the per-cell registry (minimap, D-04b) follows the enemy as it crosses

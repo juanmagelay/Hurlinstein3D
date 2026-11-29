@@ -144,11 +144,13 @@ test("an enemy with no open neighbour stays idle", () => {
   assert.equal(enemy.state, "idle");
 });
 
-// A world with a single wall cell that can be switched on, to test how line of
-// sight changes while the enemy is chasing.
+// A world with a wall column at x = 7 that can be switched on: it blocks
+// every east-west line of sight and leaves no detour, to test both sight
+// loss and closed routes. D-58 keeps the single cell out of it: a lone wall
+// has a way around and the navigation would take it.
 const losGlobal = loadScripts();
 losGlobal("wallOn = false");
-losGlobal("getCell = function (x, y) { return (wallOn && x === 7 && y === 5) ? 1 : 0; }");
+losGlobal("getCell = function (x, y) { return wallOn && x === 7 ? 1 : 0; }");
 losGlobal("gameRandom = function () { return 0; }");
 losGlobal("roomsByChunk.clear()");
 const losUpdateEnemies = losGlobal("updateEnemies");
@@ -618,6 +620,151 @@ test("D-57 an investigating neighbour re-targets to the newest sighting", () => 
     JSON.parse(JSON.stringify(searcher.lastSeenPosition)),
     { x: chasePlayer.posX, y: chasePlayer.posY },
   );
+});
+
+// D-58: navigation worlds. The pattern picks the walls each test needs: a
+// lone wall cell to detour around, one-wide and two-wide corridors, and the
+// same lone wall mirrored into negative coordinates.
+const navWorld = loadScripts();
+navWorld("navPattern = 'none'");
+navWorld("getCell = function (x, y) { return (navPattern === 'cell' && x === 7 && y === 5) || (navPattern === 'corridor' && (y === 4 || y === 6) && x >= 4 && x <= 12) || (navPattern === 'wide' && (y === 4 || y === 7) && x >= 4 && x <= 12) || (navPattern === 'west' && x === -7 && y === -5) ? 1 : 0; }");
+navWorld("gameRandom = function () { return 0; }");
+navWorld("roomsByChunk.clear()");
+const navUpdateEnemies = navWorld("updateEnemies");
+const navCanEnemyStandAt = navWorld("canEnemyStandAt");
+const navFarPlayer = { posX: 5.5, posY: 37.5 };
+const navNearFarPlayer = { posX: 5.5, posY: 21.5 };
+
+function addNavEnemyAt(name, cellX, cellY, state = "idle") {
+  navWorld(`globalThis[${JSON.stringify(name)}] = {
+    id: ${cellX * 100 + cellY},
+    posX: ${cellX + 0.5},
+    posY: ${cellY + 0.5},
+    cellX: ${cellX},
+    cellY: ${cellY},
+    chunkX: Math.floor(${cellX} / 16),
+    chunkY: Math.floor(${cellY} / 16),
+    width: 0.3,
+    height: 0.6,
+    state: ${JSON.stringify(state)},
+    stateTime: 0,
+  }`);
+  const enemy = navWorld(name);
+  const chunkKey = navWorld("getChunkKey")(enemy.chunkX, enemy.chunkY);
+  const list = navWorld("enemiesByChunk").get(chunkKey) || [];
+  list.push(enemy);
+  navWorld("enemiesByChunk").set(chunkKey, list);
+  navWorld("registerEnemyAtCell")(enemy);
+  return enemy;
+}
+
+test("D-58 an investigating enemy routes around a wall instead of pressing it", () => {
+  navWorld("enemiesByChunk.clear()");
+  navWorld("enemiesByCell.clear()");
+  navWorld("navPattern = 'cell'");
+  const enemy = addNavEnemyAt("navA", 5, 5, "investigate");
+  enemy.investigateStuckTime = 0;
+  enemy.lastSeenPosition = { x: 10.5, y: 5.5 };
+
+  let ticks = 0;
+  let minY = enemy.posY;
+  while (enemy.state === "investigate" && ticks < 400) {
+    navUpdateEnemies(navFarPlayer, 1);
+    ticks += 1;
+    minY = Math.min(minY, enemy.posY);
+    assert.equal(navCanEnemyStandAt(enemy.posX, enemy.posY), true);
+  }
+
+  assert.equal(enemy.state, "patrol");
+  assert.ok(
+    Math.hypot(enemy.posX - 10.5, enemy.posY - 5.5) <= 0.5 + 1e-9,
+    "it gave up instead of arriving",
+  );
+  assert.ok(minY < 5.5, "it pressed the wall row all the way");
+});
+
+test("D-58 the same detour works in negative coordinates", () => {
+  navWorld("enemiesByChunk.clear()");
+  navWorld("enemiesByCell.clear()");
+  navWorld("navPattern = 'west'");
+  const enemy = addNavEnemyAt("navA", -5, -5, "investigate");
+  enemy.investigateStuckTime = 0;
+  enemy.lastSeenPosition = { x: -9.5, y: -4.5 };
+
+  let ticks = 0;
+  let minY = enemy.posY;
+  while (enemy.state === "investigate" && ticks < 400) {
+    navUpdateEnemies(navNearFarPlayer, 1);
+    ticks += 1;
+    minY = Math.min(minY, enemy.posY);
+    assert.equal(navCanEnemyStandAt(enemy.posX, enemy.posY), true);
+  }
+
+  assert.equal(enemy.state, "patrol");
+  assert.ok(
+    Math.hypot(enemy.posX + 9.5, enemy.posY + 4.5) <= 0.5 + 1e-9,
+    "it gave up instead of arriving",
+  );
+  assert.ok(minY < -4.5, "it pressed the wall row all the way");
+});
+
+test("D-58 a jammed chase steps aside instead of blocking the door forever", () => {
+  navWorld("enemiesByChunk.clear()");
+  navWorld("enemiesByCell.clear()");
+  navWorld("navPattern = 'corridor'");
+  const enemy = addNavEnemyAt("navA", 8, 5, "chase");
+  enemy.navStuckTime = 0;
+  const blocker = addNavEnemyAt("navB", 6, 5);
+  blocker.stateTime = -60000;   // idle for the whole test: a standing body
+  const player = { posX: 5.5, posY: 5.5 };
+
+  let pressed = false;
+  let yielded = false;
+  for (let ticks = 0; ticks < 400; ticks += 1) {
+    navUpdateEnemies(player, 1);
+    assert.equal(navCanEnemyStandAt(enemy.posX, enemy.posY), true);
+    assert.ok(
+      Math.hypot(enemy.posX - blocker.posX, enemy.posY - blocker.posY) >= 0.3 - 1e-9,
+      "the bodies overlapped",
+    );
+    if (enemy.posX <= 6.9) {
+      pressed = true;
+    }
+    if (pressed && enemy.posX >= 7.4) {
+      yielded = true;
+    }
+  }
+
+  assert.equal(enemy.state, "chase");
+  assert.ok(pressed, "the enemy never reached the door");
+  assert.ok(yielded, "the enemy never stepped aside");
+});
+
+test("D-58 a crowded chase detours through the free lane", () => {
+  navWorld("enemiesByChunk.clear()");
+  navWorld("enemiesByCell.clear()");
+  navWorld("navPattern = 'wide'");
+  const enemy = addNavEnemyAt("navA", 4, 5, "chase");
+  enemy.navStuckTime = 0;
+  const blocker = addNavEnemyAt("navB", 6, 5);
+  blocker.posX = 6.1;   // at the west edge of its cell, so the body blocks first
+  blocker.stateTime = -60000;   // idle for the whole test: a standing body
+  const player = { posX: 7.5, posY: 5.5 };
+
+  let maxY = enemy.posY;
+  for (let ticks = 0; ticks < 300; ticks += 1) {
+    navUpdateEnemies(player, 1);
+    maxY = Math.max(maxY, enemy.posY);
+    assert.equal(navCanEnemyStandAt(enemy.posX, enemy.posY), true);
+    assert.ok(
+      Math.hypot(enemy.posX - blocker.posX, enemy.posY - blocker.posY) >= 0.3 - 1e-9,
+      "the bodies overlapped",
+    );
+  }
+
+  const distance = Math.hypot(enemy.posX - 7.5, enemy.posY - 5.5);
+  assert.ok(distance >= 0.5 - 1e-9 && distance <= 0.6, `the chase never reached the player: ${distance}`);
+  assert.ok(maxY > 5.5, "the enemy never used the free lane");
 });
 
 // D-54: one room from (2, 2) to (7, 7) with walls everywhere else, so a room

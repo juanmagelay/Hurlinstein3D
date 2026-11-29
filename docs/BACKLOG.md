@@ -184,7 +184,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-54 | Give enemies multi-point patrol routes through rooms | P2 | 4 | D-46, D-05 | done |
 | D-55 | Let enemies investigate nearby gunshots | P2 | 4 | D-52, D-13c, D-41b | done |
 | D-57 | Let alerted enemies share a bounded alert | P2 | 4 | D-53, D-55 | done |
-| D-58 | Add local enemy navigation and prevent doorway deadlocks | P2 | 4 | D-53, D-27e | pending |
+| D-58 | Add local enemy navigation and prevent doorway deadlocks | P2 | 4 | D-53, D-27e | done |
 | D-59 | Give the boss distinct behavior phases | P2 | 4 | D-19c, D-21c, D-53 | pending |
 | D-60a | Replace landmark classrooms with infirmaries | P1 | 4 | D-49 | done |
 | D-60b | Add a persistent healing kit to each infirmary | P1 | 4 | D-60a | done |
@@ -2947,6 +2947,11 @@ Files: `js/enemies.js`, `js/world.js`, tests.
 Decisions:
 - Start with bounded local navigation; do not build a global pathfinding graph for the infinite world.
 - Choose the search area and tie-breaking rule before implementation.
+- Team decision: the search stays within eight cells of the enemy (a square window) and ties prefer the step closer to the target, broken north, east, south, west.
+- Straight first: the bounded search only runs when the straight line is fully blocked, so open ground keeps the exact D-05b movement and stop geometry.
+- The found step sticks until its cell is reached, then the straight line is tried again; the sticky waypoint drops when the target moves to another cell.
+- A cell held by another enemy's body is not passed, which routes crowds through free lanes; the movement spacing still decides the final positions.
+- A jammed chase yields after a second: it steps to the nearest free cell that does not get closer to the player, or keeps waiting when there is none. An investigating enemy keeps the D-53 give-up as its yield.
 
 ## D-59: Give the boss distinct behavior phases
 
