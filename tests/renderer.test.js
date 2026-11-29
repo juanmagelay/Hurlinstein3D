@@ -346,6 +346,14 @@ test("D-45d fixture glow follows the existing steady and flickering lamp state",
   assert.ok(steadyGlow > dimGlow);
 });
 
+test("D-50 fixture glow follows its room light intensity", () => {
+  const getFixture = getGlobal("getCeilingFixture");
+  const intensity = getGlobal("lightIntensity");
+  const dim = { x: 100.5, y: 100.5, intensity: intensity * 0.8 };
+  const bright = { x: 100.5, y: 100.5, intensity: intensity * 1.1 };
+  assert.ok(getFixture(dim.x, dim.y, [dim]).glow < getFixture(bright.x, bright.y, [bright]).glow);
+});
+
 test("D-45c rooms get at most two separated windows on one deterministic facade", () => {
   const restore = getGlobal(`(function () {
     const oldGetCell = getCell;

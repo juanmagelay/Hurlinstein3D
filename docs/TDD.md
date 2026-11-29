@@ -165,6 +165,8 @@ La paleta conecta los materiales con grises verdosos fríos: pared clara, piso d
 
 - **Luz**: la luz ambiente es baja y cada sala tiene una luz en su centro. Cada luz ilumina las paredes que la miran, con una intensidad que baja con la distancia, y un rayo de sombra, que es el mismo DDA del capítulo 3, decide si otra pared la tapa. También ilumina el piso y el cielorraso a su alrededor, con la misma caída y sin rayo de sombra, que costaría un rayo por píxel. En el cielorraso, cada luz se ve como una luminaria fluorescente, un panel claro sobre su celda. Una de cada cinco luminarias parpadea: cada cuatro segundos se atenúa dos veces, y con ella su luz sobre las paredes. La elección depende de la posición de la luminaria, así la misma parpadea siempre.
 
+  La intensidad base varía según la sala: aula 90 %, laboratorio 100 %, oficina 80 % y enfermería 110 %. La luminaria visible acompaña esa intensidad y el mismo parpadeo, sin cambiar la ubicación de las luces ni los rayos de sombra.
+
 - **Distancia**: los enemigos se oscurecen con la distancia en cuatro bandas, y con la iluminación apagada también las paredes, el piso y el cielorraso, hasta quedar casi negros cerca del tope de distancia del rayo. Más allá del tope se ve el color de fondo, un azul casi negro.
 
 - **Filtro CRT**: sobre la vista en primera persona va un filtro de posprocesado que imita un monitor de tubo, con líneas de barrido, una curvatura leve, viñeta y un poco de ruido que se mueven con el tiempo. El minimapa, el HUD y las pantallas HTML quedan fuera del filtro y se leen nítidos. Es el CRTFilter de la biblioteca pixi-filters (6.2).

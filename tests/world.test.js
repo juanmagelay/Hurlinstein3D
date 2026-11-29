@@ -122,6 +122,29 @@ test("D-49 landmark selection repeats across negative coordinates and remains oc
   });
 });
 
+test("D-50 room lights keep their centers and vary intensity by archetype", () => {
+  const world = loadScripts();
+  const reset = world("resetGame");
+  const roomsFor = world("getRoomsForChunk");
+  const lights = world("lightsByChunk");
+  const key = world("getChunkKey");
+  const baseIntensity = world("lightIntensity");
+  const factors = { classroom: 0.9, laboratory: 1, office: 0.8, infirmary: 1.1 };
+  reset(4711);
+  for (let x = -5; x <= 5; x += 1) {
+    for (let y = -5; y <= 5; y += 1) {
+      const rooms = roomsFor(x, y);
+      const roomLights = lights.get(key(x, y));
+      assert.equal(roomLights.length, rooms.length);
+      rooms.forEach((room, index) => {
+        assert.equal(roomLights[index].x, room.x + room.width / 2);
+        assert.equal(roomLights[index].y, room.y + room.height / 2);
+        assert.equal(roomLights[index].intensity, baseIntensity * factors[room.archetype]);
+      });
+    }
+  }
+});
+
 test("D-60b healing kits heal once, survive revisits and reset with a new game", () => {
   const world = loadScripts();
   const reset = world("resetGame");

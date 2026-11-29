@@ -84,12 +84,19 @@ function collectMedicalKit(player) {
 }
 
 // D-10: a light sits at the center of every room of the chunk, in world cells.
+const roomLightIntensityFactors = {
+  classroom: 0.9,
+  laboratory: 1,
+  office: 0.8,
+  infirmary: 1.1,
+};
+
 function createChunkLights(chunk, cx, cy) {
   return getChunkRooms(chunk, cx, cy).map((room) => ({
     x: room.x + room.width / 2,
     y: room.y + room.height / 2,
     radius: lightRadius,
-    intensity: lightIntensity,
+    intensity: lightIntensity * (roomLightIntensityFactors[room.archetype] ?? 1),
   }));
 }
 

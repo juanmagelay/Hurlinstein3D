@@ -720,7 +720,8 @@ function getCeilingFixture(worldX, worldY, lights) {
     } else if (distanceY < 0.018 && distanceX < 0.36) {
       value = 165;
     }
-    const brightness = getLampBrightness(light, getGameTime());
+    const brightness = getLampBrightness(light, getGameTime()) *
+      ((light.intensity ?? lightIntensity) / lightIntensity);
     return { value, glow: Math.floor(90 * brightness) };
   }
   return null;

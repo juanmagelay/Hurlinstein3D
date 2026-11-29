@@ -178,7 +178,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-47 | Add non-blocking, archetype-specific room props | P2 | 4 | D-46, D-45c | done |
 | D-48 | Add room labels and navigational signage | P2 | 4 | D-46, D-47 | done |
 | D-49 | Generate occasional landmark rooms | P3 | 4 | D-46, D-11 | done |
-| D-50 | Vary room lighting by archetype | P2 | 4 | D-46, D-45d | pending |
+| D-50 | Vary room lighting by archetype | P2 | 4 | D-46, D-45d | done |
 | D-51 | Add subtle ambient audio by room archetype | P3 | 4 | D-46, D-41b | pending |
 | D-52 | Remember the player's last seen position | P1 | 4 | D-05b | pending |
 | D-53 | Investigate the last seen position before returning to patrol | P1 | 4 | D-52 | pending |
@@ -2813,7 +2813,8 @@ Files: `js/world.js`, `js/renderer.js`, tests.
 
 Decisions:
 - Keep one light per room; do not add dynamic lights or shadow rays.
-- Define the allowed tint and brightness range during implementation review.
+- Keep neutral colors and scale base intensity by archetype: classroom 90%, laboratory 100%, office 80%, infirmary 110%. Fixture glow follows the same factor and flicker.
+- The existing corridor stripe defect remains tracked separately as D-61 and needs reproduction.
 
 ## D-51: Add subtle ambient audio by room archetype
 
