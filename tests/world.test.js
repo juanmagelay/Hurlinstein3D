@@ -98,6 +98,30 @@ test("D-46 room archetypes persist and do not depend on chunk exploration order"
     ["classroom", "laboratory", "office"].includes(room.archetype)));
 });
 
+test("D-49 landmark selection repeats across negative coordinates and remains occasional", () => {
+  const first = loadScripts();
+  const second = loadScripts();
+  first("resetGame")(4711);
+  second("resetGame")(4711);
+  const coordinates = [];
+  for (let x = -10; x < 10; x += 1) {
+    for (let y = -10; y < 10; y += 1) coordinates.push([x, y]);
+  }
+  const roomsA = first("getRoomsForChunk");
+  const roomsB = second("getRoomsForChunk");
+  const results = coordinates.map(([x, y]) => roomsA(x, y)[0].landmark);
+  for (const [x, y] of [...coordinates].reverse()) roomsB(x, y);
+  assert.deepEqual(coordinates.map(([x, y]) => roomsB(x, y)[0].landmark), results);
+  const count = results.filter(Boolean).length;
+  assert.ok(count > 0 && count < coordinates.length / 4);
+  coordinates.forEach(([x, y], index) => {
+    if (results[index]) {
+      assert.equal(roomsA(x, y)[0].width, 8);
+      assert.equal(roomsA(x, y)[0].height, 8);
+    }
+  });
+});
+
 test("the spawn position is the center of the generated room in chunk zero", () => {
   const spawnPosition = getSpawnPosition();
   const spawnCells = getChunkCells(0, 0);

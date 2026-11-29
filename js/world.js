@@ -36,7 +36,10 @@ function getChunkKey(cx, cy) {
 function getChunkCells(cx, cy) {
   const key = getChunkKey(cx, cy);
   if (!generatedChunks.has(key)) {
-    const generatedChunk = generateChunk(createRandom(getChunkSeed(worldSeed, cx, cy)));
+    const chunkSeed = getChunkSeed(worldSeed, cx, cy);
+    // D-49: a separate seeded sequence leaves ordinary chunk layouts unchanged.
+    const landmark = createRandom(chunkSeed ^ 0x49d49d49)() < 0.1;
+    const generatedChunk = generateChunk(createRandom(chunkSeed), landmark);
     generatedChunks.set(key, generatedChunk.cells);
     roomsByChunk.set(key, getChunkRooms(generatedChunk, cx, cy));
     lightsByChunk.set(key, createChunkLights(generatedChunk, cx, cy));
@@ -72,6 +75,7 @@ function getChunkRooms(chunk, cx, cy) {
     width: room.width,
     height: room.height,
     archetype: chunk.roomArchetypes[index],
+    landmark: index === 0 && chunk.landmark,
   }));
 }
 

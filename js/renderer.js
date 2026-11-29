@@ -238,9 +238,28 @@ function createWallTextureCanvas(variant = 0) {
       roomSignArchetypeLabels[Math.floor(signIndex / 4)],
       roomSignDirectionLabels[signIndex % 4],
     );
+  } else if (variant === 30) {
+    drawLandmarkProp(context);
   }
 
   return canvas;
+}
+
+// D-49: a lecture board identifies the largest room without adding obstacles.
+function drawLandmarkProp(context) {
+  context.fillStyle = "#344a44";
+  context.fillRect(5, 11, 54, 32);
+  context.fillStyle = "#9eab9c";
+  context.fillRect(7, 13, 50, 28);
+  context.fillStyle = "#324e43";
+  context.fillRect(9, 15, 46, 24);
+  context.fillStyle = "#e0d9bc";
+  context.fillRect(13, 19, 23, 2);
+  context.fillRect(13, 25, 37, 1);
+  context.fillRect(13, 30, 31, 1);
+  context.fillRect(13, 35, 18, 1);
+  context.fillStyle = "#8c7560";
+  context.fillRect(4, 42, 56, 2);
 }
 
 // D-47: wall-mounted room details stay above the institutional wall bands.
@@ -886,7 +905,7 @@ function getRoomWallDecorations(room) {
 // D-47: choose one deterministic wall detail, on a facade separate from windows.
 function getRoomPropCells(room, windows = getRoomWindowCells(room)) {
   const propVariants = { classroom: 3, laboratory: 4, office: 5 };
-  const variant = propVariants[room.archetype];
+  const variant = room.landmark ? 30 : propVariants[room.archetype];
   if (!variant) {
     return [];
   }
@@ -1030,7 +1049,7 @@ function initWallTextures() {
   if (wallTextureColumns) {
     return;
   }
-  wallTextureColumns = Array.from({ length: 30 }, (_, variant) =>
+  wallTextureColumns = Array.from({ length: 31 }, (_, variant) =>
     sliceTextureColumns(createWallTextureCanvas(variant), wallTextureSize, wallTextureSize));
 }
 

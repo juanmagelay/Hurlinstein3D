@@ -474,6 +474,22 @@ test("D-47 room props are deterministic, archetype-specific and separate from wi
   }
 });
 
+test("D-49 landmark classrooms select their distinct lecture board", () => {
+  const restore = getGlobal(`(function () {
+    const oldGetCell = getCell;
+    getCell = function () { return 1; };
+    return function () { getCell = oldGetCell; };
+  })()`);
+  try {
+    const room = { x: -13, y: -13, width: 8, height: 8, archetype: "classroom", landmark: true };
+    const props = getRoomPropCells(room);
+    assert.equal(props.length, 1);
+    assert.equal(props[0].variant, 30);
+  } finally {
+    restore();
+  }
+});
+
 test("D-48 room signs are deterministic and use a facade separate from windows and props", () => {
   const restore = getGlobal(`(function () {
     const oldGetCell = getCell;

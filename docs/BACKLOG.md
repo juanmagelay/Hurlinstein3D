@@ -177,7 +177,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-46 | Give generated rooms deterministic archetypes | P1 | 4 | D-11, D-38 | done |
 | D-47 | Add non-blocking, archetype-specific room props | P2 | 4 | D-46, D-45c | done |
 | D-48 | Add room labels and navigational signage | P2 | 4 | D-46, D-47 | done |
-| D-49 | Generate occasional landmark rooms | P3 | 4 | D-46, D-11 | pending |
+| D-49 | Generate occasional landmark rooms | P3 | 4 | D-46, D-11 | done |
 | D-50 | Vary room lighting by archetype | P2 | 4 | D-46, D-45d | pending |
 | D-51 | Add subtle ambient audio by room archetype | P3 | 4 | D-46, D-41b | pending |
 | D-52 | Remember the player's last seen position | P1 | 4 | D-05b | pending |
@@ -2769,7 +2769,8 @@ Files: `js/mapgen.js`, `js/world.js`, tests.
 
 Decisions:
 - Treat this as a map-generation change, not just a wall texture variant.
-- Set the landmark frequency and minimum room dimensions before implementation; keep the default room generator unchanged otherwise.
+- Use a 10% seeded selection and an 8 by 8 lecture room, respecting the TDD size limit. The user declined rooms larger than 8 by 8.
+- Use a distinct wall-mounted lecture board for the landmark classroom. Ordinary chunk layouts retain their existing random sequence.
 
 ## D-50: Vary room lighting by archetype
 

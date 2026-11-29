@@ -134,6 +134,26 @@ test("D-46 assigns stable archetypes to every room after generating its layout",
   assert.deepEqual([...archetypes].sort(), [...roomArchetypeNames].sort());
 });
 
+test("D-49 landmark rooms fit the 8 by 8 limit and connect all doors", () => {
+  for (let seed = 0; seed < 100; seed += 1) {
+    const chunk = generateChunk(createRandom(seed), true);
+    const repeated = generateChunk(createRandom(seed), true);
+    assert.equal(chunk.landmark, true);
+    assert.equal(chunk.room.width, 8);
+    assert.equal(chunk.room.height, 8);
+    assert.equal(chunk.roomArchetypes[0], "classroom");
+    assert.deepEqual(Array.from(chunk.cells), Array.from(repeated.cells));
+    const reachable = reachableCells(chunk.cells,
+      Math.floor(chunk.roomCenter.x), Math.floor(chunk.roomCenter.y));
+    for (const [x, y] of [[doorIndex, 0], [doorIndex, 15], [0, doorIndex], [15, doorIndex]]) {
+      assert.ok(reachable.has(`${x},${y}`));
+    }
+    if (chunk.secondRoom) {
+      assert.ok(reachable.has(`${chunk.secondRoom.x},${chunk.secondRoom.y}`));
+    }
+  }
+});
+
 test("prints an ASCII chunk for visual inspection", () => {
   const { cells } = generateChunk();
   const ascii = formatChunk(cells);
