@@ -183,7 +183,6 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-53 | Investigate the last seen position before returning to patrol | P1 | 4 | D-52 | done |
 | D-54 | Give enemies multi-point patrol routes through rooms | P2 | 4 | D-46, D-05 | done |
 | D-55 | Let enemies investigate nearby gunshots | P2 | 4 | D-52, D-13c, D-41b | done |
-| D-56 | Add a vision cone and a readable detection delay | P2 | 4 | D-05b, D-52 | pending |
 | D-57 | Let alerted enemies share a bounded alert | P2 | 4 | D-53, D-55 | pending |
 | D-58 | Add local enemy navigation and prevent doorway deadlocks | P2 | 4 | D-53, D-27e | pending |
 | D-59 | Give the boss distinct behavior phases | P2 | 4 | D-19c, D-21c, D-53 | pending |
@@ -2916,20 +2915,6 @@ Decisions:
 - Team decision: a shot is heard within 10 cells and sound crosses walls; hearing never reuses the sight DDA, so an enemy behind a wall still turns toward the shot.
 - The weapon's firing position is taken where the shot is committed in tryFire; dry clicks, reloads and projectile impacts never alert.
 - Hearing writes the same remembered position as sight and starts the D-53 investigation, re-targeting the search on every new shot. An enemy already chasing is not touched, and hearing plays no extra sound.
-
-## D-56: Add a vision cone and a readable detection delay
-
-Acceptance criteria:
-- Enemies detect the player only inside a documented view cone and within the existing sight distance.
-- The cone uses the dot product with the enemy's forward direction; the DDA still decides whether a wall blocks sight.
-- Detection has a short, consistent delay with a readable cue, and reacquisition during investigation returns the enemy to chase.
-- Tests cover cone boundaries, behind-the-enemy cases, wall occlusion and the delay.
-
-Files: `js/enemies.js`, `js/renderer.js` or `js/hud.js`, tests.
-
-Decisions:
-- Confirm the cone angle, vertical assumptions and reaction delay before implementation.
-- Keep the current 360-degree behavior available only if the team chooses it as a setting.
 
 ## D-57: Let alerted enemies share a bounded alert
 
