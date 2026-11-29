@@ -83,7 +83,7 @@ test("D-46 room archetypes persist and do not depend on chunk exploration order"
     assert.strictEqual(firstWorld(`getRoomsForChunk(${cx}, ${cy})`), rooms);
     assert.ok(rooms.length === 1 || rooms.length === 2);
     assert.ok(rooms.every((room) =>
-      ["classroom", "laboratory", "office"].includes(room.archetype)));
+      ["classroom", "laboratory", "office", "infirmary"].includes(room.archetype)));
   }
 
   let negativeChunkWithSecondRoom = null;
@@ -95,7 +95,7 @@ test("D-46 room archetypes persist and do not depend on chunk exploration order"
   }
   assert.ok(negativeChunkWithSecondRoom);
   assert.ok(negativeChunkWithSecondRoom.every((room) =>
-    ["classroom", "laboratory", "office"].includes(room.archetype)));
+    ["classroom", "laboratory", "office", "infirmary"].includes(room.archetype)));
 });
 
 test("D-49 landmark selection repeats across negative coordinates and remains occasional", () => {
@@ -120,6 +120,36 @@ test("D-49 landmark selection repeats across negative coordinates and remains oc
       assert.equal(roomsA(x, y)[0].height, 8);
     }
   });
+});
+
+test("D-60b healing kits heal once, survive revisits and reset with a new game", () => {
+  const world = loadScripts();
+  const reset = world("resetGame");
+  const rooms = world("getRoomsForChunk");
+  const kits = world("medicalKitsByChunk");
+  const key = world("getChunkKey");
+  const collect = world("collectMedicalKit");
+  reset(4711);
+  let coordinates;
+  for (let x = -30; x < 0 && !coordinates; x += 1) {
+    for (let y = -30; y < 0 && !coordinates; y += 1) {
+      if (rooms(x, y)[0].landmark) coordinates = [x, y];
+    }
+  }
+  assert.ok(coordinates);
+  const [x, y] = coordinates;
+  const kit = kits.get(key(x, y));
+  const player = { posX: kit.x, posY: kit.y, health: 10, maxHealth: 10 };
+  assert.equal(collect(player), false);
+  player.health = 3;
+  assert.equal(collect(player), true);
+  assert.equal(player.health, 8);
+  player.health = 1;
+  assert.equal(collect(player), false);
+  assert.equal(kits.get(key(x, y)).consumed, true);
+  reset(4711);
+  rooms(x, y);
+  assert.equal(kits.get(key(x, y)).consumed, false);
 });
 
 test("the spawn position is the center of the generated room in chunk zero", () => {

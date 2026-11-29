@@ -48,7 +48,7 @@ function generateChunk(random, landmark = false) {
   // D-46: assign room identities after layout so they cannot change geometry.
   const roomArchetypes = [pickRoomArchetype(random)];
   if (landmark) {
-    roomArchetypes[0] = "classroom";
+    roomArchetypes[0] = "infirmary";
   }
   if (secondRoom) {
     roomArchetypes.push(pickRoomArchetype(random));

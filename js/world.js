@@ -4,6 +4,8 @@ const generatedChunks = new Map();
 const lightsByChunk = new Map();
 // D-38: the rooms of every chunk, in world cells, so enemies can spawn in them
 const roomsByChunk = new Map();
+// D-60b: one persistent kit per infirmary chunk, cleared on a new game.
+const medicalKitsByChunk = new Map();
 // TDD 2.3.2: every enemy is listed in the chunk it stands in and in its cell
 const enemiesByChunk = new Map();
 const enemiesByCell = new Map();
@@ -42,6 +44,13 @@ function getChunkCells(cx, cy) {
     const generatedChunk = generateChunk(createRandom(chunkSeed), landmark);
     generatedChunks.set(key, generatedChunk.cells);
     roomsByChunk.set(key, getChunkRooms(generatedChunk, cx, cy));
+    if (generatedChunk.landmark) {
+      medicalKitsByChunk.set(key, {
+        x: cx * chunkSize + generatedChunk.roomCenter.x,
+        y: cy * chunkSize + generatedChunk.roomCenter.y,
+        consumed: false,
+      });
+    }
     lightsByChunk.set(key, createChunkLights(generatedChunk, cx, cy));
     if (cx === 0 && cy === 0) {
       spawnRoomCenter = generatedChunk.roomCenter;
@@ -54,6 +63,24 @@ function getChunkCells(cx, cy) {
 function getRoomsForChunk(cx, cy) {
   getChunkCells(cx, cy);
   return roomsByChunk.get(getChunkKey(cx, cy));
+}
+
+function collectMedicalKit(player) {
+  const cx = Math.floor(player.posX / chunkSize);
+  const cy = Math.floor(player.posY / chunkSize);
+  getChunkCells(cx, cy);
+  const kit = medicalKitsByChunk.get(getChunkKey(cx, cy));
+  if (!kit || kit.consumed || player.health <= 0 || player.health >= player.maxHealth) {
+    return false;
+  }
+  const dx = player.posX - kit.x;
+  const dy = player.posY - kit.y;
+  if (dx * dx + dy * dy > 0.5 * 0.5) {
+    return false;
+  }
+  player.health = Math.min(player.maxHealth, player.health + player.maxHealth * 0.5);
+  kit.consumed = true;
+  return true;
 }
 
 // D-10: a light sits at the center of every room of the chunk, in world cells.
@@ -248,6 +275,7 @@ function resetGame(seed) {
   generatedChunks.clear();
   lightsByChunk.clear();
   roomsByChunk.clear();
+  medicalKitsByChunk.clear();
   removeAllEnemies();
   clearDyingEnemies();
   clearStains();

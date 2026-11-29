@@ -139,15 +139,29 @@ function getWallLight(hitX, hitY, normalX, normalY, lights) {
     }
 
     const distance = Math.sqrt(distanceSquared);
-    const directionX = dx / distance;
-    const directionY = dy / distance;
+    // Start on the open side of the face, not inside a neighboring wall.
+    const originX = hitX + normalX * shadowRayEpsilon;
+    const originY = hitY + normalY * shadowRayEpsilon;
+    if (getCell(Math.floor(originX), Math.floor(originY)) === 1) {
+      continue;
+    }
+    const shadowDx = light.x - originX;
+    const shadowDy = light.y - originY;
+    const shadowDistance = Math.hypot(shadowDx, shadowDy);
+    if (shadowDistance === 0) {
+      illumination += light.intensity * getLampBrightness(light, getGameTime()) *
+        (1 - distance / light.radius);
+      continue;
+    }
+    const directionX = shadowDx / shadowDistance;
+    const directionY = shadowDy / shadowDistance;
     const shadow = castRay(
-      hitX + directionX * shadowRayEpsilon,
-      hitY + directionY * shadowRayEpsilon,
+      originX,
+      originY,
       directionX,
       directionY
     );
-    if (shadow.hit && shadow.perpWallDist < distance - shadowRayEpsilon) {
+    if (shadow.hit && shadow.perpWallDist < shadowDistance) {
       continue;
     }
 
@@ -240,25 +254,23 @@ function createWallTextureCanvas(variant = 0) {
     );
   } else if (variant === 30) {
     drawLandmarkProp(context);
+  } else if (variant >= 31 && variant <= 34) {
+    drawMirroredRoomSign(context, "ENFERMERIA", roomSignDirectionLabels[variant - 31]);
   }
 
   return canvas;
 }
 
-// D-49: a lecture board identifies the largest room without adding obstacles.
+// D-60a: a medical cross identifies the infirmary without adding obstacles.
 function drawLandmarkProp(context) {
-  context.fillStyle = "#344a44";
+  context.fillStyle = "#40524d";
   context.fillRect(5, 11, 54, 32);
-  context.fillStyle = "#9eab9c";
+  context.fillStyle = "#deded0";
   context.fillRect(7, 13, 50, 28);
-  context.fillStyle = "#324e43";
-  context.fillRect(9, 15, 46, 24);
-  context.fillStyle = "#e0d9bc";
-  context.fillRect(13, 19, 23, 2);
-  context.fillRect(13, 25, 37, 1);
-  context.fillRect(13, 30, 31, 1);
-  context.fillRect(13, 35, 18, 1);
-  context.fillStyle = "#8c7560";
+  context.fillStyle = "#a02d30";
+  context.fillRect(28, 16, 8, 22);
+  context.fillRect(21, 23, 22, 8);
+  context.fillStyle = "#61736c";
   context.fillRect(4, 42, 56, 2);
 }
 
@@ -331,7 +343,7 @@ function drawRoomSign(context, label, direction) {
   context.font = "bold 9px monospace";
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText(label, 32, 19);
+  context.fillText(label, 32, 19, 38);
   context.fillStyle = "#fff2c7";
   context.font = "bold 8px monospace";
   context.fillText(direction, 32, 35);
@@ -944,7 +956,7 @@ function getRoomSignCells(
   windows = getRoomWindowCells(room),
   props = getRoomPropCells(room, windows),
 ) {
-  const archetypeIndex = roomSignArchetypeIndexes[room.archetype];
+  const archetypeIndex = room.landmark ? 3 : roomSignArchetypeIndexes[room.archetype];
   if (archetypeIndex === undefined) {
     return [];
   }
@@ -971,7 +983,7 @@ function getRoomSignCells(
       }
       const index = getCellHash(room.x + room.width, room.y + room.height) % candidates.length;
       const signIndex = archetypeIndex * 4 + facade;
-      return [{ ...candidates[index], variant: signIndex + 18 }];
+      return [{ ...candidates[index], variant: room.landmark ? 31 + facade : signIndex + 18 }];
     }
   }
   return [];
@@ -1049,7 +1061,7 @@ function initWallTextures() {
   if (wallTextureColumns) {
     return;
   }
-  wallTextureColumns = Array.from({ length: 31 }, (_, variant) =>
+  wallTextureColumns = Array.from({ length: 35 }, (_, variant) =>
     sliceTextureColumns(createWallTextureCanvas(variant), wallTextureSize, wallTextureSize));
 }
 
@@ -1307,6 +1319,41 @@ function getStandingSpriteBox(transformX, depth, worldWidth, worldHeight, camera
   const height = screenHeight * worldHeight / depth;
   const bottom = getScreenYAtHeight(0, depth, camera);
   return { left: screenX - width / 2, width, top: bottom - height, height };
+}
+
+// D-60b: the visual bob does not change the pickup position or collision.
+function getMedicalKitHeight(time) {
+  return 0.16 + 0.06 * Math.sin(time * Math.PI);
+}
+
+// D-60b: draw the floating kit and its subtle halo behind wall depth.
+function drawMedicalKits(graphics, camera) {
+  graphics.clear();
+  const cx = Math.floor(camera.posX / chunkSize);
+  const cy = Math.floor(camera.posY / chunkSize);
+  for (let y = cy - 2; y <= cy + 2; y += 1) {
+    for (let x = cx - 2; x <= cx + 2; x += 1) {
+      const kit = medicalKitsByChunk.get(getChunkKey(x, y));
+      if (!kit || kit.consumed) continue;
+      const projection = getEnemyProjection({ posX: kit.x, posY: kit.y }, camera);
+      if (projection.depth <= 0 || projection.depth > maxRayDistance) continue;
+      const box = getStandingSpriteBox(projection.transformX, projection.depth, 0.45, 0.35, camera);
+      box.top -= screenHeight * getMedicalKitHeight(getGameTime()) / projection.depth;
+      const strips = getVisibleStripXs(box, projection.depth);
+      for (const strip of strips) {
+        const center = strip + gameSettings.stripWidth / 2;
+        const relative = (center - box.left) / box.width;
+        graphics.rect(strip, box.top - box.height * 0.12, gameSettings.stripWidth, box.height * 1.24)
+          .fill({ color: 0x78e8a0, alpha: 0.2 });
+        graphics.rect(strip, box.top, gameSettings.stripWidth, box.height).fill(0xd6ded0);
+        if (relative >= 0.4 && relative <= 0.6) {
+          graphics.rect(strip, box.top + box.height * 0.18, gameSettings.stripWidth, box.height * 0.64).fill(0xb32632);
+        } else if (relative >= 0.2 && relative <= 0.8) {
+          graphics.rect(strip, box.top + box.height * 0.4, gameSettings.stripWidth, box.height * 0.2).fill(0xb32632);
+        }
+      }
+    }
+  }
 }
 
 // D-04c2: the strips a box covers, from the strip that holds its left edge to

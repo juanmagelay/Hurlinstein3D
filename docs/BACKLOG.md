@@ -188,6 +188,9 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-57 | Let alerted enemies share a bounded alert | P2 | 4 | D-53, D-55 | pending |
 | D-58 | Add local enemy navigation and prevent doorway deadlocks | P2 | 4 | D-53, D-27e | pending |
 | D-59 | Give the boss distinct behavior phases | P2 | 4 | D-19c, D-21c, D-53 | pending |
+| D-60a | Replace landmark classrooms with infirmaries | P1 | 4 | D-49 | done |
+| D-60b | Add a persistent healing kit to each infirmary | P1 | 4 | D-60a | done |
+| D-61 | Correct shadow-ray origin artifacts | P1 | 4 | D-10 | pending |
 
 ## Backlog review (2026-11-20)
 
@@ -2771,6 +2774,32 @@ Decisions:
 - Treat this as a map-generation change, not just a wall texture variant.
 - Use a 10% seeded selection and an 8 by 8 lecture room, respecting the TDD size limit. The user declined rooms larger than 8 by 8.
 - Use a distinct wall-mounted lecture board for the landmark classroom. Ordinary chunk layouts retain their existing random sequence.
+- The team later chose infirmaries instead of landmark classrooms; D-60a replaces this presentation.
+
+## D-60a: Replace landmark classrooms with infirmaries
+
+Acceptance criteria:
+- Landmark rooms remain at most 8 by 8 cells and display a recognizable infirmary identity instead of lecture-room decoration.
+- Enemies may pursue the player into an infirmary.
+- Room selection remains deterministic and connectivity is unchanged.
+
+## D-60b: Add a persistent healing kit to each infirmary
+
+Acceptance criteria:
+- Each infirmary has one recognizable healing kit, visible in the game and minimap.
+- Collecting it restores 50% of maximum health, capped at maximum health; it is not consumed at full health.
+- A consumed kit stays consumed when revisiting during the session and resets for a new game.
+- Tests cover healing, persistence, reset and negative coordinates.
+
+## D-61: Correct shadow-ray origin artifacts
+
+Acceptance criteria:
+- Shadow rays start outside the hit wall and never skip a solid starting cell.
+- Actual blockers still cast shadows; tests cover corners and negative coordinates.
+- Validate the reported corridor stripes in the browser with lighting enabled.
+
+Decisions:
+- Offsetting the shadow origin along the wall normal did not eliminate the reported stripes. The defect remains pending; reproduce it before claiming a fix.
 
 ## D-50: Vary room lighting by archetype
 

@@ -474,20 +474,28 @@ test("D-47 room props are deterministic, archetype-specific and separate from wi
   }
 });
 
-test("D-49 landmark classrooms select their distinct lecture board", () => {
+test("D-60a infirmaries select their medical wall detail", () => {
   const restore = getGlobal(`(function () {
     const oldGetCell = getCell;
     getCell = function () { return 1; };
     return function () { getCell = oldGetCell; };
   })()`);
   try {
-    const room = { x: -13, y: -13, width: 8, height: 8, archetype: "classroom", landmark: true };
+    const room = { x: -13, y: -13, width: 8, height: 8, archetype: "infirmary", landmark: true };
     const props = getRoomPropCells(room);
     assert.equal(props.length, 1);
     assert.equal(props[0].variant, 30);
   } finally {
     restore();
   }
+});
+
+test("D-60b medical kit floats smoothly without reaching the floor", () => {
+  const height = getGlobal("getMedicalKitHeight");
+  assert.ok(Math.abs(height(0) - 0.16) < 1e-9);
+  assert.ok(Math.abs(height(0.5) - 0.22) < 1e-9);
+  assert.ok(Math.abs(height(1.5) - 0.10) < 1e-9);
+  assert.ok(Math.abs(height(2) - height(0)) < 1e-9);
 });
 
 test("D-48 room signs are deterministic and use a facade separate from windows and props", () => {
@@ -1115,6 +1123,15 @@ const shadowAmbientLight = getShadowGlobal("ambientLight");
 test("a wall between the hit point and the light casts a shadow", () => {
   const lights = [{ x: 4.5, y: 2.5, radius: lightRadius, intensity: lightIntensity }];
   assert.equal(getShadowedWallLight(5.5, 2.5, -1, 0, lights), shadowAmbientLight);
+});
+
+test("a shadow ray does not skip an obstacle containing its offset origin", () => {
+  const scene = loadScripts();
+  scene("getCell = function (x, y) { return x === -1 && y === -1 ? 1 : 0; }");
+  const wallLight = scene("getWallLight");
+  const ambient = scene("ambientLight");
+  const lights = [{ x: -0.5, y: -2.5, radius: 3.75, intensity: 0.85 }];
+  assert.equal(wallLight(-1, -0.99, 1, 0, lights), ambient);
 });
 
 // D-16e2: a straight wall across the view at x = 5, so every ray meets it at the

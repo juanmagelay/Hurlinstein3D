@@ -141,7 +141,7 @@ test("D-49 landmark rooms fit the 8 by 8 limit and connect all doors", () => {
     assert.equal(chunk.landmark, true);
     assert.equal(chunk.room.width, 8);
     assert.equal(chunk.room.height, 8);
-    assert.equal(chunk.roomArchetypes[0], "classroom");
+    assert.equal(chunk.roomArchetypes[0], "infirmary");
     assert.deepEqual(Array.from(chunk.cells), Array.from(repeated.cells));
     const reachable = reachableCells(chunk.cells,
       Math.floor(chunk.roomCenter.x), Math.floor(chunk.roomCenter.y));
