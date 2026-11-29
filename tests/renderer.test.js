@@ -354,6 +354,111 @@ test("D-50 fixture glow follows its room light intensity", () => {
   assert.ok(getFixture(dim.x, dim.y, [dim]).glow < getFixture(bright.x, bright.y, [bright]).glow);
 });
 
+test("D-63 room walls use distinct accent bands and window frames", () => {
+  const drawPlasterWall = getGlobal("drawPlasterWall");
+  const drawWindowFrame = getGlobal("drawWindowFrame");
+  const archetypes = ["classroom", "laboratory", "office", "infirmary"];
+  const accents = [];
+  const frames = [];
+  const plasterBases = [];
+  for (const archetype of archetypes) {
+    const rectangles = [];
+    const context = {
+      fillStyle: "",
+      globalAlpha: 1,
+      save() {},
+      restore() {},
+      fillRect(x, y, width, height) {
+        rectangles.push({ color: this.fillStyle, x, y, width, height });
+      },
+    };
+    drawPlasterWall(context, archetype);
+    plasterBases.push(rectangles[0].color);
+    accents.push(rectangles.find((rect) => rect.y === 48 && rect.height === 5).color);
+    rectangles.length = 0;
+    drawWindowFrame(context, archetype);
+    frames.push(rectangles[0].color);
+  }
+  assert.equal(new Set(accents).size, archetypes.length);
+  assert.equal(new Set(frames).size, archetypes.length);
+  assert.equal(new Set(plasterBases).size, 1);
+});
+
+test("D-63 room floors have subtle, deterministic archetype color identities", () => {
+  const world = loadScripts();
+  const floorColor = world("getFloorTextureColor");
+  const roomColors = [1, 2, 3, 4].map((archetypeId) =>
+    floorColor(4.25, 5.25, false, 1, [], archetypeId));
+  assert.equal(new Set(roomColors).size, 4);
+  for (let archetypeId = 1; archetypeId <= 4; archetypeId += 1) {
+    assert.equal(
+      floorColor(4.25, 5.25, false, 1, [], archetypeId),
+      roomColors[archetypeId - 1],
+    );
+  }
+});
+
+test("D-63 room lights add only a restrained archetype tint above ambient", () => {
+  const mixLight = getGlobal("applyRoomLightTint");
+  const archetypes = ["classroom", "laboratory", "office", "infirmary"];
+  const ambient = getGlobal("ambientLight");
+  assert.equal(mixLight(0xaaaaaa, "classroom", ambient), 0xaaaaaa);
+  const litColors = archetypes.map((archetype) => mixLight(0xaaaaaa, archetype, 0.9));
+  assert.equal(new Set(litColors).size, archetypes.length);
+  assert.ok(litColors.every((color) => color !== 0xaaaaaa));
+});
+
+test("D-63 shared partition walls use the archetype of the side the player sees", () => {
+  const roomOnWest = { x: 2, y: 3, width: 4, height: 4, archetype: "classroom" };
+  const roomOnEast = { x: 7, y: 3, width: 4, height: 4, archetype: "laboratory" };
+  const restore = getGlobal(`(function () {
+    const key = getChunkKey(0, 0);
+    const previous = roomsByChunk.get(key);
+    const existed = roomsByChunk.has(key);
+    roomsByChunk.set(key, [${JSON.stringify(roomOnWest)}, ${JSON.stringify(roomOnEast)}]);
+    return function () {
+      if (existed) roomsByChunk.set(key, previous);
+      else roomsByChunk.delete(key);
+    };
+  })()`);
+  try {
+    const getWallArchetype = getGlobal("getWallArchetype");
+    assert.equal(getWallArchetype(6, 4, 0, { posX: 4, posY: 4 }), "classroom");
+    assert.equal(getWallArchetype(6, 4, 0, { posX: 8, posY: 4 }), "laboratory");
+    assert.equal(getWallArchetype(1, 3, 0, { posX: 4, posY: 4 }), "classroom");
+    assert.equal(getWallArchetype(2, 2, 1, { posX: 4, posY: 4 }), "classroom");
+  } finally {
+    restore();
+  }
+});
+
+test("D-63 exit sign textures use their room's wall material", () => {
+  const restore = getGlobal(`(function () {
+    const oldColumns = wallTextureColumns;
+    const oldSlice = sliceTextureColumns;
+    const oldCreate = createWallTextureCanvas;
+    wallTextureColumns = null;
+    sliceTextureColumns = function (canvas) { return [canvas.variant, canvas.archetype]; };
+    createWallTextureCanvas = function (variant, archetype) { return { variant, archetype }; };
+    return function () {
+      wallTextureColumns = oldColumns;
+      sliceTextureColumns = oldSlice;
+      createWallTextureCanvas = oldCreate;
+    };
+  })()`);
+  try {
+    getGlobal("initWallTextures()");
+    for (const archetype of ["classroom", "laboratory", "office", "infirmary"]) {
+      assert.equal(getGlobal(`wallTextureColumns.${archetype}[35][0]`), 35);
+      assert.equal(getGlobal(`wallTextureColumns.${archetype}[35][1]`), archetype);
+      assert.equal(getGlobal(`wallTextureColumns.${archetype}[54][0]`), 54);
+      assert.equal(getGlobal(`wallTextureColumns.${archetype}[54][1]`), archetype);
+    }
+  } finally {
+    restore();
+  }
+});
+
 test("D-45c rooms get at most two separated windows on one deterministic facade", () => {
   const restore = getGlobal(`(function () {
     const oldGetCell = getCell;
@@ -506,53 +611,69 @@ test("D-60b medical kit floats smoothly without reaching the floor", () => {
   assert.ok(Math.abs(height(2) - height(0)) < 1e-9);
 });
 
-test("D-48 room signs are deterministic and use a facade separate from windows and props", () => {
-  const restore = getGlobal(`(function () {
-    const oldGetCell = getCell;
-    const oldRooms = new Map(roomsByChunk);
-    getCell = function () { return 1; };
-    return function () {
-      getCell = oldGetCell;
-      roomsByChunk.clear();
-      for (const [key, rooms] of oldRooms) roomsByChunk.set(key, rooms);
-    };
-  })()`);
-  try {
-    const archetypes = ["classroom", "laboratory", "office"];
-    for (const [index, archetype] of archetypes.entries()) {
-      const room = { x: -13 + index * 16, y: -13, width: 8, height: 8, archetype };
-      getGlobal(`roomsByChunk.set(
-        getChunkKey(Math.floor(${room.x} / chunkSize), Math.floor(${room.y} / chunkSize)),
-        [${JSON.stringify(room)}])`);
-      const first = getGlobal(`JSON.stringify(getRoomSignCells(${JSON.stringify(room)}))`);
-      const second = getGlobal(`JSON.stringify(getRoomSignCells(${JSON.stringify(room)}))`);
-      assert.equal(first, second);
-      const signs = JSON.parse(first);
-      const props = getRoomPropCells(room);
-      const windows = getRoomWindowCells(room);
-      assert.equal(signs.length, 1);
-      const facade = getRoomFacadeForWall(room, signs[0].x, signs[0].y);
-      const expectedVariant = 18 + index * 4 + facade;
-      assert.equal(signs[0].variant, expectedVariant);
-      assert.equal(getWallVariant(signs[0].x, signs[0].y,
-        signs[0].x === room.x - 1 || signs[0].x === room.x + room.width ? 0 : 1),
-      expectedVariant);
-      for (const occupied of [...Array.from(props), ...Array.from(windows)]) {
-        assert.notDeepEqual({ x: signs[0].x, y: signs[0].y }, occupied);
-        assert.notEqual(getRoomFacadeForWall(room, signs[0].x, signs[0].y),
-          getRoomFacadeForWall(room, occupied.x, occupied.y));
-      }
-    }
-    assert.deepEqual(Array.from(getRoomSignCells({ x: 3, y: 3, width: 6, height: 6 })), []);
-  } finally {
-    restore();
-  }
+test("D-62 destination signs use words without arrows", () => {
+  const draw = getGlobal("drawDestinationSign");
+  const labels = [];
+  const context = {
+    fillRect() {},
+    fillText(text) { labels.push(text); },
+  };
+  draw(context, "LAB", "NORTE");
+  assert.deepEqual(labels, ["HACIA", "LAB"]);
+  labels.length = 0;
+  draw(context, null, "SUR");
+  assert.deepEqual(labels, ["SALIDA"]);
 });
 
-test("D-48 generated room signs are deterministic and never change the map", () => {
+test("D-62 signs sit beside real exits and name only the cached reachable room", () => {
+  const world = loadScripts();
+  const reset = world("resetGame");
+  const roomsFor = world("getRoomsForChunk");
+  const signsFor = world("getRoomSignCells");
+  const exitsFor = world("getRoomExitDestinations");
+  const getCell = world("getCell");
+  const variantFor = world("getWallVariant");
+  const wallArchetypeFor = world("getWallArchetype");
+  const propsFor = world("getRoomPropCells");
+  const windowsFor = world("getRoomWindowCells");
+  const destinationIndexes = { classroom: 0, laboratory: 1, office: 2, infirmary: 3 };
+  reset(8831);
+  let verifiedDestinations = 0;
+  for (const [cx, cy] of [[-2, -1], [0, 0], [2, 3], [1, -2]]) {
+    for (const room of roomsFor(cx, cy)) {
+      const exits = exitsFor(room);
+      assert.strictEqual(exitsFor(room), exits);
+      const signs = Array.from(signsFor(room));
+      assert.deepEqual(signs, Array.from(signsFor(room)));
+      const props = Array.from(propsFor(room));
+      const windows = Array.from(windowsFor(room));
+      for (const sign of signs) {
+        const exit = exits.find((candidate) =>
+          candidate.x === sign.exit.x && candidate.y === sign.exit.y);
+        assert.ok(exit);
+        assert.equal(Math.abs(sign.x - exit.x) + Math.abs(sign.y - exit.y), 1);
+        assert.equal(getCell(sign.x, sign.y), 1);
+        assert.equal(getRoomFacadeForWall(room, sign.x, sign.y), exit.direction);
+        assert.equal(wallArchetypeFor(sign.x, sign.y, exit.direction < 2 ? 1 : 0), room.archetype);
+        assert.ok([...props, ...windows].every((item) => item.x !== sign.x || item.y !== sign.y));
+        const expectedVariant = exit.destination
+          ? 35 + destinationIndexes[exit.destination.archetype] * 4 + exit.direction
+          : 51 + exit.direction;
+        assert.equal(sign.variant, expectedVariant);
+        assert.equal(variantFor(sign.x, sign.y,
+          sign.x === room.x - 1 || sign.x === room.x + room.width ? 0 : 1), expectedVariant);
+        if (exit.destination) verifiedDestinations += 1;
+      }
+    }
+  }
+  assert.ok(verifiedDestinations > 0);
+});
+
+test("D-62 generated exit signs are cached, deterministic and never change room cells", () => {
   const world = loadScripts();
   const getGeneratedRooms = world("getRoomsForChunk");
   const getGeneratedSignCells = world("getRoomSignCells");
+  const getGeneratedExits = world("getRoomExitDestinations");
   const getCell = world("getCell");
   const getGeneratedChunk = world("getChunkCells");
   const getGeneratedProps = world("getRoomPropCells");
@@ -568,14 +689,16 @@ test("D-48 generated room signs are deterministic and never change the map", () 
         const signs = Array.from(getGeneratedSignCells(room));
         const repeatedSigns = Array.from(getGeneratedSignCells(room));
         assert.deepEqual(signs, repeatedSigns);
-        assert.ok(signs.length <= 1);
-        if (signs.length === 1) {
-          placedSigns += 1;
-          for (const occupied of [
-            ...Array.from(getGeneratedProps(room)),
-            ...Array.from(getGeneratedWindows(room)),
-          ]) {
-            assert.notDeepEqual({ x: signs[0].x, y: signs[0].y }, occupied);
+        assert.ok(signs.length <= getGeneratedExits(room).length);
+        if (signs.length > 0) {
+          placedSigns += signs.length;
+          for (const sign of signs) {
+            for (const occupied of [
+              ...Array.from(getGeneratedProps(room)),
+              ...Array.from(getGeneratedWindows(room)),
+            ]) {
+              assert.notDeepEqual({ x: sign.x, y: sign.y }, occupied);
+            }
           }
         }
       }

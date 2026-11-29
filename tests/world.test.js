@@ -17,6 +17,59 @@ const enemyWidth = getGlobal("enemyWidth");
 const enemyHeight = getGlobal("enemyHeight");
 const enemyColor = getGlobal("enemyColor");
 
+test("D-62 finds a bounded, unambiguous next room from an exit", () => {
+  const find = getGlobal("findNextRoomFromExit");
+  const source = { name: "source" };
+  const target = { name: "target" };
+  const cells = new Set(["-1,0", "-2,0", "-3,0"]);
+  const cellAt = (x, y) => cells.has(`${x},${y}`) ? 0 : 1;
+  const roomAt = (x, y) => x === -3 && y === 0 ? target : null;
+  assert.strictEqual(find(-1, 0, source, cellAt, roomAt, 2), target);
+  assert.equal(find(-1, 0, source, cellAt, roomAt, 1), null);
+  cells.delete("-2,0");
+  assert.equal(find(-1, 0, source, cellAt, roomAt, 4), null);
+});
+
+test("D-62 does not advertise an ambiguous branch", () => {
+  const find = getGlobal("findNextRoomFromExit");
+  const source = {};
+  const north = {};
+  const south = {};
+  const cellAt = (x, y) => x === 0 && Math.abs(y) <= 1 ? 0 : 1;
+  const roomAt = (x, y) => y === -1 ? north : y === 1 ? south : null;
+  assert.equal(find(0, 0, source, cellAt, roomAt, 3), null);
+});
+
+test("D-62 discovers only open exits, including at negative coordinates", () => {
+  const getExits = getGlobal("getRoomExitCells");
+  const room = { x: -5, y: -7, width: 4, height: 4 };
+  const open = new Set(["-4,-8", "-1,-5", "-3,-3"]);
+  const exits = Array.from(getExits(room, (x, y) => open.has(`${x},${y}`) ? 0 : 1),
+    (exit) => ({ x: exit.x, y: exit.y, direction: exit.direction }));
+  assert.deepEqual(exits, [
+    { x: -4, y: -8, direction: 0 },
+    { x: -3, y: -3, direction: 1 },
+    { x: -1, y: -5, direction: 3 },
+  ]);
+});
+
+test("D-62 room lookup finds primary and secondary rooms in negative chunks", () => {
+  const world = loadScripts();
+  const reset = world("resetGame");
+  const roomsFor = world("getRoomsForChunk");
+  const roomAt = world("getRoomAtCell");
+  reset(1234);
+  let secondaryFound = false;
+  for (let cx = -8; cx < 0; cx += 1) {
+    for (let cy = -8; cy < 0; cy += 1) {
+      const rooms = roomsFor(cx, cy);
+      for (const room of rooms) assert.strictEqual(roomAt(room.x, room.y), room);
+      if (rooms.length > 1) secondaryFound = true;
+    }
+  }
+  assert.ok(secondaryFound);
+});
+
 test("Cantor chunk keys are unique for positive and negative coordinates", () => {
   const keys = new Set();
   for (let cx = -20; cx <= 20; cx += 1) {
@@ -96,6 +149,27 @@ test("D-46 room archetypes persist and do not depend on chunk exploration order"
   assert.ok(negativeChunkWithSecondRoom);
   assert.ok(negativeChunkWithSecondRoom.every((room) =>
     ["classroom", "laboratory", "office", "infirmary"].includes(room.archetype)));
+});
+
+test("D-63 room archetype grids mark room floors, not corridors, across negative chunks", () => {
+  const world = loadScripts();
+  const reset = world("resetGame");
+  const roomsFor = world("getRoomsForChunk");
+  const gridFor = world("getRoomArchetypeGrid");
+  const ids = { classroom: 1, laboratory: 2, office: 3, infirmary: 4 };
+  const size = world("chunkSize");
+  reset(62519);
+  for (const [cx, cy] of [[-3, -2], [0, 0], [4, -5]]) {
+    const rooms = roomsFor(cx, cy);
+    const grid = gridFor(cx, cy);
+    assert.equal(grid.length, size * size);
+    for (const room of rooms) {
+      const localX = room.x - cx * size;
+      const localY = room.y - cy * size;
+      assert.equal(grid[localY * size + localX], ids[room.archetype]);
+    }
+    assert.ok(grid.some((id) => id === 0), "corridor cells keep the neutral identity");
+  }
 });
 
 test("D-49 landmark selection repeats across negative coordinates and remains occasional", () => {

@@ -273,7 +273,7 @@ Leé `docs/BACKLOG.md`, `git log --oneline -10`, `git status` y `git branch --sh
 
 Juanma maneja git con GitHub Desktop: revisa los cambios en la pestaña Changes, commitea después de validar y hace push. Por eso:
 
-- No hagas commit, push, branch, merge, tag, reset, checkout ni stash. Solo comandos de lectura (`status`, `diff`, `log`, `show`, `branch --show-current`).
+- No hagas push, branch, merge, tag, reset, checkout ni stash. Solo comandos de lectura (`status`, `diff`, `log`, `show`, `branch --show-current`).
 - Para consultar la demo original, usá `git show demo-presentacion:ruta/al/archivo` o la carpeta `legacy/`.
 - Si una historia sale mal y hay que volver atrás, Juanma descarta los cambios desde GitHub Desktop.
 - Alejo también trabaja en `develop`. Si commitea, recordale a Juanma hacer pull de `develop` antes de empezar la historia.

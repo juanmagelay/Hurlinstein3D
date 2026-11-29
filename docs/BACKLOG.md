@@ -191,6 +191,8 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-60a | Replace landmark classrooms with infirmaries | P1 | 4 | D-49 | done |
 | D-60b | Add a persistent healing kit to each infirmary | P1 | 4 | D-60a | done |
 | D-61 | Correct shadow-ray origin artifacts | P1 | 4 | D-10 | pending |
+| D-62 | Show verified next rooms on exit signs | P1 | 4 | D-48, D-60a | done |
+| D-63 | Give room archetypes distinct visual identities | P1 | 4 | D-46, D-47, D-50, D-60a | done |
 
 ## Backlog review (2026-11-20)
 
@@ -2800,6 +2802,37 @@ Acceptance criteria:
 
 Decisions:
 - Offsetting the shadow origin along the wall normal did not eliminate the reported stripes. The defect remains pending; reproduce it before claiming a fix.
+
+## D-62: Show verified next rooms on exit signs
+
+Acceptance criteria:
+- Place signs beside actual room exits and identify the next reachable room through that exit.
+- Search a bounded area, including secondary rooms and negative chunks; omit a destination when it cannot be verified.
+- Cache the result and pre-create textures outside the ticker.
+- Tests cover connected and blocked passages, branching, second rooms and deterministic results.
+
+Decisions:
+- Treat each open cell on a room perimeter as an exit and place its sign on the nearest free wall cell on that same facade, without covering a window or prop.
+- Search at most 32 cells from each exit. Stop at the first different room; if equally near rooms make the result ambiguous, show SALIDA.
+- Cache destinations by room object. Build destination and direction texture variants with the existing wall textures before the ticker starts.
+- Destination labels use the room archetypes AULA, LAB, OFICINA and ENFERMERIA. Signs use HACIA and the room name, without arrows.
+
+## D-63: Give room archetypes distinct visual identities
+
+Acceptance criteria:
+- Preserve the shared institutional plaster while giving each room type distinct wall bands and window frames.
+- Keep one recognizable, non-blocking wall detail for each archetype.
+- Add restrained, deterministic floor color variation inside rooms; corridors retain the neutral floor.
+- Let existing room light intensity and a subtle matching light tint reinforce the room identity without changing shadow rays.
+- Cache room archetype IDs per chunk and prepare all wall textures outside the ticker.
+- Tests cover all four archetypes, room floors in negative chunks, perimeter corners, shared walls and matching sign backgrounds.
+
+Decisions:
+- Aula uses muted olive and cream, laboratory uses petroleum blue and cyan, office uses warm brown and sage, and infirmary uses clean green-gray.
+- Keep plaster, floor grid, ceiling and corridor materials shared. Color differences stay restrained so stains, enemies and HUD remain readable.
+- Apply light color only where the existing lighting contributes; do not change D-61's shadow ray origin or DDA behavior.
+- Keep the plaster neutral and confine room color to bands, frames, floor and a very subtle light tint. If two rooms share a wall cell, select its material from the side the player occupies.
+- Style lookup covers every room perimeter cell, corners included. Prebuild destination signs with the source room's wall palette so no corridor-colored patch appears behind them.
 
 ## D-50: Vary room lighting by archetype
 
