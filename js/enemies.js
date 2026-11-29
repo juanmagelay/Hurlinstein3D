@@ -1,4 +1,5 @@
-// D-05: enemy state machine. States are idle, patrol and (D-05b) chase.
+// D-05: enemy state machine. States are idle, patrol, (D-05b) chase and
+// (D-53) investigate.
 // Positions are in cells, like the player. Speeds are cells per 60 Hz ticker
 // unit, so they are multiplied by ticker.deltaTime.
 
@@ -9,6 +10,17 @@ const enemyPatrolSpeed = 1 / ticksPerSecond;
 const enemyChaseSpeed = 2 / ticksPerSecond;
 const enemySightDistance = maxRayDistance;
 const enemyLoseSightTicks = ticksPerSecond;
+// D-53: after losing sight, the enemy walks to the remembered spot at chase
+// speed and searches there for this long before returning to patrol
+const enemyInvestigateSpeed = enemyChaseSpeed;
+const enemyInvestigateTicks = 5 * ticksPerSecond;
+// D-53: getting this close to the remembered spot counts as arriving, like
+// the chase stop distance enemyStopDistance (js/config.js)
+const enemyInvestigateStopDistance = 0.5;
+// D-53: a full second without moving ends a blocked investigation early
+const enemyInvestigateStuckTicks = ticksPerSecond;
+// D-53: the walk back to the saved patrol route gets the same cutoff
+const enemyPatrolStuckTicks = ticksPerSecond;
 // TDD 6.6: the enemy keeps half its width away from walls, so its body never
 // crosses a wall even when it cuts a corner
 const enemyCollisionRadius = enemyWidth / 2;
@@ -176,7 +188,8 @@ function updateEnemies(player, deltaTime) {
 }
 
 // D-05a and D-05b: idle waits, patrol walks a route and scans for the player,
-// chase follows the player until it loses sight for a full second.
+// chase follows the player until it loses sight for a full second, then
+// (D-53) investigates the remembered spot.
 function updateEnemyState(enemy, player, deltaTime) {
   if (enemy.state === "idle") {
     enemy.stateTime += deltaTime;
@@ -187,6 +200,8 @@ function updateEnemyState(enemy, player, deltaTime) {
     updatePatrol(enemy, player, deltaTime);
   } else if (enemy.state === "chase") {
     updateChase(enemy, player, deltaTime);
+  } else if (enemy.state === "investigate") {
+    updateInvestigate(enemy, player, deltaTime);
   }
 }
 
@@ -222,7 +237,7 @@ function updateChase(enemy, player, deltaTime) {
   }
   enemy.stateTime += deltaTime;
   if (enemy.stateTime >= enemyLoseSightTicks) {
-    startPatrol(enemy);
+    startInvestigate(enemy);
   }
 }
 
@@ -233,6 +248,58 @@ function getChaseStep(enemy, player, deltaTime) {
   const distance = Math.hypot(player.posX - enemy.posX, player.posY - enemy.posY);
   const room = Math.max(0, distance - enemyStopDistance);
   return Math.min(enemyChaseSpeed * deltaTime, room);
+}
+
+// D-53: losing sight for a full second sends the enemy to look where it last
+// saw the player, instead of walking back to patrol at once. Without a
+// remembered spot it returns to its saved route.
+function startInvestigate(enemy) {
+  if (!enemy.lastSeenPosition) {
+    resumePatrol(enemy);
+    return;
+  }
+  enemy.state = "investigate";
+  enemy.stateTime = 0;
+  enemy.investigateStuckTime = 0;
+}
+
+// D-53: walk to the remembered spot, then return to the saved patrol route:
+// on arriving, when the search time runs out, or when nothing moved for a
+// full second because a wall blocks the way. Seeing the player again goes
+// back to chase.
+function updateInvestigate(enemy, player, deltaTime) {
+  if (updateEnemyLastSeenPosition(enemy, player)) {
+    enemy.state = "chase";
+    enemy.stateTime = 0;
+    return;
+  }
+  const target = enemy.lastSeenPosition;
+  if (!target) {
+    resumePatrol(enemy);
+    return;
+  }
+  const distance = Math.hypot(target.x - enemy.posX, target.y - enemy.posY);
+  if (distance <= enemyInvestigateStopDistance) {
+    resumePatrol(enemy);
+    return;
+  }
+  const beforeX = enemy.posX;
+  const beforeY = enemy.posY;
+  moveEnemyToward(enemy, target, enemyInvestigateSpeed * deltaTime);
+  updateEnemyCell(enemy);
+  if (enemy.posX === beforeX && enemy.posY === beforeY) {
+    enemy.investigateStuckTime += deltaTime;
+    if (enemy.investigateStuckTime >= enemyInvestigateStuckTicks) {
+      resumePatrol(enemy);
+      return;
+    }
+  } else {
+    enemy.investigateStuckTime = 0;
+  }
+  enemy.stateTime += deltaTime;
+  if (enemy.stateTime >= enemyInvestigateTicks) {
+    resumePatrol(enemy);
+  }
 }
 
 // A patrol route is two air cell centers: the enemy's own cell and one random
@@ -249,6 +316,20 @@ function startPatrol(enemy) {
   enemy.patrolTargetIsB = true;
   enemy.state = "patrol";
   enemy.stateTime = 0;
+  enemy.patrolStuckTime = 0;
+}
+
+// D-53: after the search, back to the route the enemy walked before the
+// chase, from wherever the search left it. Without a saved route it picks a
+// fresh one around the current cell.
+function resumePatrol(enemy) {
+  if (enemy.patrolA && enemy.patrolB) {
+    enemy.state = "patrol";
+    enemy.stateTime = 0;
+    enemy.patrolStuckTime = 0;
+    return;
+  }
+  startPatrol(enemy);
 }
 
 function choosePatrolNeighbour(enemy) {
@@ -265,7 +346,9 @@ function choosePatrolNeighbour(enemy) {
   return options[Math.floor(gameRandom() * options.length)];
 }
 
-// D-41d: an enemy that spots the player growls once, as it starts the chase
+// D-41d: an enemy that spots the player growls once, as it starts the chase.
+// D-53: a resumed route can be far away, so a full second without moving
+// gives up on it and picks a fresh route around the current cell.
 function updatePatrol(enemy, player, deltaTime) {
   if (updateEnemyLastSeenPosition(enemy, player)) {
     enemy.state = "chase";
@@ -274,8 +357,19 @@ function updatePatrol(enemy, player, deltaTime) {
     return;
   }
   const target = enemy.patrolTargetIsB ? enemy.patrolB : enemy.patrolA;
+  const beforeX = enemy.posX;
+  const beforeY = enemy.posY;
   moveEnemyToward(enemy, target, enemyPatrolSpeed * deltaTime);
   updateEnemyCell(enemy);
+  if (enemy.posX === beforeX && enemy.posY === beforeY) {
+    enemy.patrolStuckTime += deltaTime;
+    if (enemy.patrolStuckTime >= enemyPatrolStuckTicks) {
+      startPatrol(enemy);
+      return;
+    }
+  } else {
+    enemy.patrolStuckTime = 0;
+  }
   if (Math.abs(enemy.posX - target.x) < 0.001 && Math.abs(enemy.posY - target.y) < 0.001) {
     enemy.posX = target.x;
     enemy.posY = target.y;

@@ -150,6 +150,18 @@ const losChunkKey = losGlobal("getChunkKey");
 const losHasLineOfSight = losGlobal("hasLineOfSight");
 const losSetWall = (value) => losGlobal(`wallOn = ${value}`);
 const chasePlayer = { posX: 10.5, posY: 5.5 };
+const losInvestigateTicks = losGlobal("enemyInvestigateTicks");
+const losInvestigateStuckTicks = losGlobal("enemyInvestigateStuckTicks");
+const losInvestigateStopDistance = losGlobal("enemyInvestigateStopDistance");
+const losCells = losGlobal("enemiesByCell");
+
+// D-53: the investigate tests consult the per-cell registry, so each one starts
+// with both lists empty; a registered enemy of an earlier test would block
+// every move like a real body
+function resetLosWorld() {
+  losChunks.clear();
+  losCells.clear();
+}
 
 function addLosEnemy() {
   const enemy = {
@@ -222,8 +234,8 @@ test("D-52 updates the remembered point each time a chasing enemy sees the playe
   );
 });
 
-test("chasing enemy returns to patrol after losing sight for one second", () => {
-  losChunks.clear();
+test("D-53 losing sight for a full second starts the investigation", () => {
+  resetLosWorld();
   const enemy = addLosEnemy();
   enemy.state = "chase";
   enemy.stateTime = 0;
@@ -238,11 +250,147 @@ test("chasing enemy returns to patrol after losing sight for one second", () => 
   );
 
   losUpdateEnemies(chasePlayer, 1);
-  assert.equal(enemy.state, "patrol");
+  assert.equal(enemy.state, "investigate");
+  assert.equal(enemy.investigateStuckTime, 0);
   assert.deepEqual(
     JSON.parse(JSON.stringify(enemy.lastSeenPosition)),
     { x: 9.25, y: 4.75 },
   );
+});
+
+test("D-53 an enemy with no remembered spot returns to patrol when sight is lost", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  enemy.state = "chase";
+  enemy.stateTime = 0;
+  losSetWall(true);
+
+  losUpdateEnemies(chasePlayer, enemyLoseSightTicks);
+
+  assert.equal(enemy.state, "patrol");
+});
+
+test("D-53 an investigating enemy walks to the remembered spot and returns to patrol", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  enemy.state = "investigate";
+  enemy.stateTime = 0;
+  enemy.investigateStuckTime = 0;
+  enemy.lastSeenPosition = { x: 6.5, y: 5.5 };
+  losSetWall(true);
+
+  losUpdateEnemies(chasePlayer, ticksPerSecond / 2);
+  assert.equal(enemy.state, "investigate");
+
+  losUpdateEnemies(chasePlayer, 1);
+  assert.equal(enemy.state, "patrol");
+  assert.ok(Math.hypot(enemy.posX - 6.5, enemy.posY - 5.5) <= losInvestigateStopDistance + 1e-9);
+});
+
+test("D-53 an investigating enemy that sees the player again goes back to chase", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  enemy.state = "investigate";
+  enemy.stateTime = 0;
+  enemy.investigateStuckTime = 0;
+  enemy.lastSeenPosition = { x: 6.5, y: 5.5 };
+  losSetWall(true);
+
+  losUpdateEnemies(chasePlayer, 10);
+  assert.equal(enemy.state, "investigate");
+
+  losSetWall(false);
+  losUpdateEnemies(chasePlayer, 1);
+  assert.equal(enemy.state, "chase");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(enemy.lastSeenPosition)),
+    { x: chasePlayer.posX, y: chasePlayer.posY },
+  );
+});
+
+test("D-53 an investigating enemy gives up when the search time runs out", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  enemy.state = "investigate";
+  enemy.stateTime = 0;
+  enemy.investigateStuckTime = 0;
+  enemy.lastSeenPosition = { x: 20.5, y: 5.5 };
+  losSetWall(false);
+  const away = { posX: 5.5, posY: 37.5 };
+
+  // The spot is 15 cells away, so the 5 seconds run out before it arrives
+  losUpdateEnemies(away, losInvestigateTicks);
+
+  assert.equal(enemy.state, "patrol");
+  assert.ok(enemy.posX > 5.5, "the enemy never moved");
+  assert.ok(enemy.posX < 20.5 - losInvestigateStopDistance, "the enemy arrived anyway");
+});
+
+test("D-53 a blocked route ends the investigation instead of pushing into the wall", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  enemy.state = "investigate";
+  enemy.stateTime = 0;
+  enemy.investigateStuckTime = 0;
+  enemy.lastSeenPosition = { x: 10.5, y: 5.5 };
+  losSetWall(true);
+
+  let ticks = 0;
+  while (enemy.state === "investigate" && ticks < 200) {
+    losUpdateEnemies(chasePlayer, 1);
+    ticks += 1;
+  }
+
+  assert.equal(enemy.state, "patrol");
+  assert.ok(ticks > losInvestigateStuckTicks, "the enemy gave up without trying");
+  assert.ok(enemy.posX < 7, "the enemy crossed into the wall cell");
+});
+
+test("D-53 after the search the enemy returns to the route it patrolled before", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  enemy.state = "investigate";
+  enemy.stateTime = 0;
+  enemy.investigateStuckTime = 0;
+  // The route it walked before the chase, west of the search spot
+  enemy.patrolA = { x: 2.5, y: 5.5 };
+  enemy.patrolB = { x: 3.5, y: 5.5 };
+  enemy.patrolTargetIsB = true;
+  enemy.lastSeenPosition = { x: 6.5, y: 5.5 };
+  losSetWall(true);
+
+  losUpdateEnemies(chasePlayer, ticksPerSecond / 2);
+  losUpdateEnemies(chasePlayer, 1);
+  assert.equal(enemy.state, "patrol");
+  assert.deepEqual(JSON.parse(JSON.stringify(enemy.patrolA)), { x: 2.5, y: 5.5 });
+  assert.deepEqual(JSON.parse(JSON.stringify(enemy.patrolB)), { x: 3.5, y: 5.5 });
+
+  // It walks back west instead of pacing the search spot
+  losUpdateEnemies(chasePlayer, 30);
+  assert.ok(enemy.posX < 6.5, "the enemy kept pacing the search spot");
+});
+
+test("D-53 a patrol blocked on the way back re-routes around the wall", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  enemy.state = "patrol";
+  enemy.stateTime = 0;
+  enemy.patrolStuckTime = 0;
+  // Its route lies beyond the wall at (7, 5)
+  enemy.patrolA = { x: 2.5, y: 5.5 };
+  enemy.patrolB = { x: 10.5, y: 5.5 };
+  enemy.patrolTargetIsB = true;
+  losSetWall(true);
+
+  let ticks = 0;
+  while (enemy.patrolB.x === 10.5 && ticks < 200) {
+    losUpdateEnemies(chasePlayer, 1);
+    ticks += 1;
+  }
+
+  assert.equal(enemy.state, "patrol");
+  assert.deepEqual(JSON.parse(JSON.stringify(enemy.patrolB)), { x: 5.5, y: 5.5 });
+  assert.ok(enemy.posX < 7, "the enemy crossed into the wall cell");
 });
 
 test("D-52 reset clears an enemy's remembered player position", () => {

@@ -180,7 +180,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-49 | Generate occasional landmark rooms | P3 | 4 | D-46, D-11 | done |
 | D-50 | Vary room lighting by archetype | P2 | 4 | D-46, D-45d | done |
 | D-52 | Remember the player's last seen position | P1 | 4 | D-05b | done |
-| D-53 | Investigate the last seen position before returning to patrol | P1 | 4 | D-52 | pending |
+| D-53 | Investigate the last seen position before returning to patrol | P1 | 4 | D-52 | done |
 | D-54 | Give enemies multi-point patrol routes through rooms | P2 | 4 | D-46, D-05 | pending |
 | D-55 | Let enemies investigate nearby gunshots | P2 | 4 | D-52, D-13c, D-41b | pending |
 | D-56 | Add a vision cone and a readable detection delay | P2 | 4 | D-05b, D-52 | pending |
@@ -2876,6 +2876,12 @@ Files: `js/enemies.js`, tests.
 Decisions:
 - Add an explicit investigation state; do not overload `chase` or `patrol`.
 - Set the search duration and stopping radius before implementation.
+- Team decision: the search lasts 5 seconds and ends within 0.5 cells of the remembered spot, the same distance the chase stops at.
+- The enemy walks there at chase speed. Seeing the player again returns it to chase without a new alert growl: it never lost awareness.
+- A full second without moving, with a wall or a body blocking both axes, ends a blocked investigation early.
+- An enemy with no remembered spot (it never saw the player) skips the investigation and returns to patrol directly.
+- After the search ends, the enemy resumes the patrol route it walked before the chase; it does not build a new route at the search spot.
+- The walk back shares the one-second stuck cutoff: fully blocked, it re-routes around its current cell, which also frees a patrol pressed by another body.
 
 ## D-54: Give enemies multi-point patrol routes through rooms
 
