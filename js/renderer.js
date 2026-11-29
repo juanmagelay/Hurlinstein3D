@@ -294,9 +294,9 @@ function drawOfficeProp(context) {
   context.fillRect(14, 40, 36, 2);
 }
 
-// D-48: direction names point from the wall toward the room interior.
+// D-48: direction names follow the wall's position relative to the room.
 const roomSignArchetypeLabels = ["AULA", "LAB", "OFICINA"];
-const roomSignDirectionLabels = ["SUR", "NORTE", "ESTE", "OESTE"];
+const roomSignDirectionLabels = ["NORTE", "SUR", "OESTE", "ESTE"];
 const roomSignArchetypeIndexes = { classroom: 0, laboratory: 1, office: 2 };
 
 function drawRoomSign(context, label, direction) {
