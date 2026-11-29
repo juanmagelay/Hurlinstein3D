@@ -179,7 +179,6 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-48 | Add room labels and navigational signage | P2 | 4 | D-46, D-47 | done |
 | D-49 | Generate occasional landmark rooms | P3 | 4 | D-46, D-11 | done |
 | D-50 | Vary room lighting by archetype | P2 | 4 | D-46, D-45d | done |
-| D-51 | Add subtle ambient audio by room archetype | P3 | 4 | D-46, D-41b | pending |
 | D-52 | Remember the player's last seen position | P1 | 4 | D-05b | pending |
 | D-53 | Investigate the last seen position before returning to patrol | P1 | 4 | D-52 | pending |
 | D-54 | Give enemies multi-point patrol routes through rooms | P2 | 4 | D-46, D-05 | pending |
@@ -2848,20 +2847,6 @@ Decisions:
 - Keep one light per room; do not add dynamic lights or shadow rays.
 - Keep neutral colors and scale base intensity by archetype: classroom 90%, laboratory 100%, office 80%, infirmary 110%. Fixture glow follows the same factor and flicker.
 - The existing corridor stripe defect remains tracked separately as D-61 and needs reproduction.
-
-## D-51: Add subtle ambient audio by room archetype
-
-Acceptance criteria:
-- A room archetype may select a quiet ambient loop or bed that supports its identity without masking gameplay sounds or music.
-- Ambient audio starts and stops with the existing audio lifecycle and respects master, music and effects volume plus mute.
-- Moving between rooms does not stack duplicate loops; leaving the game or hiding the tab follows the existing audio behavior.
-- Missing or unsupported audio remains a silent, non-fatal fallback.
-
-Files: `js/audio.js`, `js/world.js`, `js/sound-sheet.js`, tests.
-
-Decisions:
-- This is ambience only; footsteps, shots, enemy cues and music keep their current mix.
-- Select licensed or original audio and set mix levels before implementation.
 
 ## D-52: Remember the player's last seen position
 
