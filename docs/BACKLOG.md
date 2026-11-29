@@ -189,7 +189,6 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-59b | Read the boss phase: reused roar and deeper tint | P2 | 4 | D-59a | done |
 | D-60a | Replace landmark classrooms with infirmaries | P1 | 4 | D-49 | done |
 | D-60b | Add a persistent healing kit to each infirmary | P1 | 4 | D-60a | done |
-| D-61 | Correct shadow-ray origin artifacts | P1 | 4 | D-10 | pending |
 | D-62 | Show verified next rooms on exit signs | P1 | 4 | D-48, D-60a | done |
 | D-63 | Give room archetypes distinct visual identities | P1 | 4 | D-46, D-47, D-50, D-60a | done |
 
@@ -2792,16 +2791,6 @@ Acceptance criteria:
 - A consumed kit stays consumed when revisiting during the session and resets for a new game.
 - Tests cover healing, persistence, reset and negative coordinates.
 
-## D-61: Correct shadow-ray origin artifacts
-
-Acceptance criteria:
-- Shadow rays start outside the hit wall and never skip a solid starting cell.
-- Actual blockers still cast shadows; tests cover corners and negative coordinates.
-- Validate the reported corridor stripes in the browser with lighting enabled.
-
-Decisions:
-- Offsetting the shadow origin along the wall normal did not eliminate the reported stripes. The defect remains pending; reproduce it before claiming a fix.
-
 ## D-62: Show verified next rooms on exit signs
 
 Acceptance criteria:
@@ -2829,7 +2818,7 @@ Acceptance criteria:
 Decisions:
 - Aula uses muted olive and cream, laboratory uses petroleum blue and cyan, office uses warm brown and sage, and infirmary uses clean green-gray.
 - Keep plaster, floor grid, ceiling and corridor materials shared. Color differences stay restrained so stains, enemies and HUD remain readable.
-- Apply light color only where the existing lighting contributes; do not change D-61's shadow ray origin or DDA behavior.
+- Apply light color only where the existing lighting contributes; do not change the shadow ray origin or DDA behavior.
 - Keep the plaster neutral and confine room color to bands, frames, floor and a very subtle light tint. If two rooms share a wall cell, select its material from the side the player occupies.
 - Style lookup covers every room perimeter cell, corners included. Prebuild destination signs with the source room's wall palette so no corridor-colored patch appears behind them.
 
@@ -2846,7 +2835,7 @@ Files: `js/world.js`, `js/renderer.js`, tests.
 Decisions:
 - Keep one light per room; do not add dynamic lights or shadow rays.
 - Keep neutral colors and scale base intensity by archetype: classroom 90%, laboratory 100%, office 80%, infirmary 110%. Fixture glow follows the same factor and flicker.
-- The existing corridor stripe defect remains tracked separately as D-61 and needs reproduction.
+- The corridor stripe defect with lighting enabled was reported but never reproduced in a fixable form; the team dropped its story on 2026-11-29 and the stripes stay as they are.
 
 ## D-52: Remember the player's last seen position
 
