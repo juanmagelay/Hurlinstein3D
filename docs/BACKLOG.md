@@ -191,6 +191,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-60b | Add a persistent healing kit to each infirmary | P1 | 4 | D-60a | done |
 | D-62 | Show verified next rooms on exit signs | P1 | 4 | D-48, D-60a | done |
 | D-63 | Give room archetypes distinct visual identities | P1 | 4 | D-46, D-47, D-50, D-60a | done |
+| D-64 | Sync the TDD and README with the finished AI | P2 | 4 | D-52, D-53, D-54, D-55, D-57, D-58, D-59a, D-59b | done |
 
 ## Backlog review (2026-11-20)
 
@@ -2972,6 +2973,19 @@ Files: `js/renderer.js`, tests.
 Decisions:
 - Do not add new boss art or audio until the behavior is approved.
 - The tint deepens with each phase from the usual boss crimson to a hot red, one table for both render modes; the roar of D-59a is the audible half of the cue.
+
+## D-64: Sync the TDD and README with the finished AI
+
+Acceptance criteria:
+- The TDD enemy section names the four states and documents the investigation, the hearing of gunshots, the sighting shout, the bounded navigation and the boss phases.
+- The README play guide and file map describe the finished behaviors, including the boss phases and its roar at each change.
+- No code changes; the whole suite still passes.
+
+Files: `docs/TDD.md`, `README.md`, `docs/BACKLOG.md`.
+
+Decisions:
+- Follow the D-43 precedent and close the cycle with a documentation sync, proposed once the backlog emptied on 2026-11-29.
+- The boss paragraph drops the "same speeds as a regular enemy" claim, false since D-59a; every other sentence stays as it was.
 
 ## Desirables
 

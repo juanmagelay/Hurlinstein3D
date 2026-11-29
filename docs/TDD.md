@@ -91,11 +91,15 @@ Los estados previstos son:
 
 - **Reposo**: el enemigo permanece estático en su zona.
 
-- **Patrulla**: movimiento automático dentro de un área definida.
+- **Patrulla**: movimiento automático dentro de un área definida: un bucle de tres a cinco celdas de su sala, elegido sin repeticiones con la misma secuencia por semilla que la ubicación inicial.
 
-- **Persecución**: al detectar al jugador mediante una comprobación de línea de visión, que es un raycast contra el mismo mapa, el enemigo abandona la patrulla, persigue al jugador y le inflige daño por contacto.
+- **Persecución**: al detectar al jugador mediante una comprobación de línea de visión, que es un raycast contra el mismo mapa, el enemigo abandona la patrulla, persigue al jugador y le inflige daño por contacto. El avistamiento que inicia la persecución se grita: sus vecinos a ocho celdas o menos, con paredes en el medio o no, investigan la posición vista, y el aviso nunca se rebota.
 
-Cuando el jugador elimina al último enemigo común de ese total, aparece un único **jefe**, con las mismas reglas que los enemigos comunes: en una sala de uno de los cuatro chunks con puerta al del jugador, fuera de su vista. Usa la misma máquina de estados y las mismas velocidades que un enemigo común, mide una vez y media su tamaño (0,45 por 0,9 celdas), es de color carmesí (en la vista en primera persona, el mismo sprite del enemigo teñido de ese color y dibujado a su tamaño), tiene cinco puntos de vida, así que necesita cinco impactos para morir, y cada uno de sus golpes quita dos puntos, el doble que los de un enemigo común. Matar al jefe gana la partida, y la pantalla de victoria espera a que termine de caer (2.3.1).
+- **Investigación**: al perder la vista durante un segundo, el enemigo recuerda la última posición conocida del jugador, vista con el mismo DDA u oída de un disparo, camina hasta ella a la velocidad de persecución y la busca hasta cinco segundos; al llegar, al agotarse el tiempo o al bloquearse la ruta vuelve a su patrulla, y si reencuentra al jugador retoma la persecución.
+
+Cuando el jugador elimina al último enemigo común de ese total, aparece un único **jefe**, con las mismas reglas que los enemigos comunes: en una sala de uno de los cuatro chunks con puerta al del jugador, fuera de su vista. Usa la misma máquina de estados que un enemigo común, mide una vez y media su tamaño (0,45 por 0,9 celdas), es de color carmesí (en la vista en primera persona, el mismo sprite del enemigo teñido de ese color y dibujado a su tamaño), tiene cinco puntos de vida, así que necesita cinco impactos para morir, y cada uno de sus golpes quita dos puntos, el doble que los de un enemigo común. La pelea tiene tres fases por hitos de vida: plena con más de tres puntos, herida con tres o dos y desesperada con uno. Cada fase persigue más rápido, a 2, 2,5 y 3 celdas por segundo, siempre por debajo de los 3,125 del jugador, y el rugido que anuncia al jefe marca cada cambio junto con un tinte que se profundiza por fase; el resto de las reglas no cambia. Matar al jefe gana la partida, y la pantalla de victoria espera a que termine de caer (2.3.1).
+
+El enemigo también oye. Un disparo exitoso se oye a diez celdas de la posición del arma, atraviesa paredes y no usa el DDA: oír no es ver, y un enemigo detrás de un muro igual se vuelve hacia el disparo para investigarlo. El movimiento hacia un objetivo bloqueado usa una búsqueda local acotada a ocho celdas del enemigo, una BFS por celdas de aire que no pisa las ocupadas por otro cuerpo: va recta primero y camina el paso encontrado hasta completarlo; una persecución apretada durante un segundo se aparta a la celda libre más cercana que no se acerque al jugador, así ningún grupo bloquea una puerta para siempre.
 
 Vale la pena notar que la línea de visión del enemigo y el alcance del proyectil del jugador reutilizan el mismo recorrido DDA del capítulo 3. El render, la percepción de la IA y el punto donde el disparo choca contra la pared salen del mismo código con distinto propósito. La iluminación también lo reutiliza: el rayo de sombra de cada luz es otro recorrido DDA (2.3.6).
 
@@ -386,7 +390,7 @@ El alcance deseable suma lib/pixi-filters.js, cargado justo después de pixi.min
 | **Archivo**  | **Responsabilidad**                                                                  |
 |--------------|--------------------------------------------------------------------------------------|
 | settings     | Configuraciones del panel: valores por defecto, rangos y guardado en localStorage     |
-| enemies      | Máquina de estados, línea de visión, deslizamiento contra paredes, daño por contacto, impacto de un disparo y caída de los enemigos muertos |
+| enemies      | Máquina de estados (reposo, patrulla, persecución e investigación), línea de visión, oído del disparo, grito de avistamiento, navegación local acotada y desatasco de puertas, fases del jefe, deslizamiento contra paredes, daño por contacto, impacto de un disparo y caída de los enemigos muertos |
 | blood        | Manchas de sangre por celda, guardadas en el chunk de su celda (2.3.2)                |
 | particles    | Chorro de sangre: conjunto fijo de gotas y paso de Euler (2.3.2, 3.5)                 |
 | projectiles  | Proyectiles de la escopeta: alcance con el DDA del rayo central, el piso y el cielorraso, vuelo a la altura de la mira e impacto contra enemigos |
