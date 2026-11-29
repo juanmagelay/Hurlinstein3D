@@ -366,6 +366,11 @@ function pickRandomCell(cells, index) {
 }
 
 function removeAllEnemies() {
+  for (const enemies of enemiesByChunk.values()) {
+    for (const enemy of enemies) {
+      enemy.lastSeenPosition = null;
+    }
+  }
   enemiesByChunk.clear();
   enemiesByCell.clear();
 }
@@ -462,6 +467,7 @@ function addEnemyAtCell(cellX, cellY) {
     contactDamage: enemyContactDamage,
     state: "idle",
     stateTime: 0,
+    lastSeenPosition: null,
     // D-27c: ticker units until the next contact hit; 0 hits on first contact
     hitWait: 0,
   };
@@ -528,6 +534,7 @@ function addBossAtCell(cellX, cellY) {
     isBoss: true,
     state: "idle",
     stateTime: 0,
+    lastSeenPosition: null,
     hitWait: 0,
   };
   nextEnemyId += 1;

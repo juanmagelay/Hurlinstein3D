@@ -179,7 +179,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-48 | Add room labels and navigational signage | P2 | 4 | D-46, D-47 | done |
 | D-49 | Generate occasional landmark rooms | P3 | 4 | D-46, D-11 | done |
 | D-50 | Vary room lighting by archetype | P2 | 4 | D-46, D-45d | done |
-| D-52 | Remember the player's last seen position | P1 | 4 | D-05b | pending |
+| D-52 | Remember the player's last seen position | P1 | 4 | D-05b | done |
 | D-53 | Investigate the last seen position before returning to patrol | P1 | 4 | D-52 | pending |
 | D-54 | Give enemies multi-point patrol routes through rooms | P2 | 4 | D-46, D-05 | pending |
 | D-55 | Let enemies investigate nearby gunshots | P2 | 4 | D-52, D-13c, D-41b | pending |
@@ -2860,6 +2860,8 @@ Files: `js/enemies.js`, tests.
 
 Decisions:
 - Store the position in world coordinates and keep the change independent of patrol or movement behavior.
+- Keep a nullable `{ x, y }` snapshot on each enemy. Refresh it only on a successful existing DDA line-of-sight check, both when patrol starts a chase and during chase.
+- Clear the snapshot when an enemy is repositioned or the game resets; do not add an investigation state or change visibility and movement rules.
 
 ## D-53: Investigate the last seen position before returning to patrol
 

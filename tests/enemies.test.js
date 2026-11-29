@@ -190,10 +190,36 @@ test("an enemy in patrol starts chasing a player it can see", () => {
 
   losUpdateEnemies(chasePlayer, 1);
   assert.equal(enemy.state, "chase");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(enemy.lastSeenPosition)),
+    { x: chasePlayer.posX, y: chasePlayer.posY },
+  );
 
   // 2 cells per second: half a second covers one cell.
   losUpdateEnemies(chasePlayer, ticksPerSecond / 2);
   assert.equal(enemy.posX, 6.5);
+});
+
+test("D-52 updates the remembered point each time a chasing enemy sees the player", () => {
+  losChunks.clear();
+  const enemy = addLosEnemy();
+  enemy.state = "chase";
+  losSetWall(false);
+  const player = { posX: 10.5, posY: 5.5 };
+
+  losUpdateEnemies(player, 1);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(enemy.lastSeenPosition)),
+    { x: 10.5, y: 5.5 },
+  );
+
+  player.posX = 11.5;
+  player.posY = 6.25;
+  losUpdateEnemies(player, 1);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(enemy.lastSeenPosition)),
+    { x: 11.5, y: 6.25 },
+  );
 });
 
 test("chasing enemy returns to patrol after losing sight for one second", () => {
@@ -201,13 +227,33 @@ test("chasing enemy returns to patrol after losing sight for one second", () => 
   const enemy = addLosEnemy();
   enemy.state = "chase";
   enemy.stateTime = 0;
+  enemy.lastSeenPosition = { x: 9.25, y: 4.75 };
   losSetWall(true);
 
   losUpdateEnemies(chasePlayer, enemyLoseSightTicks - 1);
   assert.equal(enemy.state, "chase");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(enemy.lastSeenPosition)),
+    { x: 9.25, y: 4.75 },
+  );
 
   losUpdateEnemies(chasePlayer, 1);
   assert.equal(enemy.state, "patrol");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(enemy.lastSeenPosition)),
+    { x: 9.25, y: 4.75 },
+  );
+});
+
+test("D-52 reset clears an enemy's remembered player position", () => {
+  const resetGlobal = loadScripts();
+  resetGlobal("globalThis.memoryTestEnemy = { lastSeenPosition: { x: 9.25, y: 4.75 } }");
+  resetGlobal("enemiesByChunk.set(getChunkKey(0, 0), [memoryTestEnemy])");
+
+  resetGlobal("resetGame()");
+
+  assert.equal(resetGlobal("memoryTestEnemy.lastSeenPosition"), null);
+  assert.equal(resetGlobal("enemiesByChunk.size"), 0);
 });
 
 // A world with a single wall cell at (7, 5), so an enemy walking toward +X is

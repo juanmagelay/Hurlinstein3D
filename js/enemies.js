@@ -127,6 +127,7 @@ function moveEnemyToCell(enemy, cellX, cellY) {
   enemy.chunkY = Math.floor(cellY / chunkSize);
   enemy.state = "idle";
   enemy.stateTime = 0;
+  enemy.lastSeenPosition = null;
   addEnemyToChunk(enemy);
   registerEnemyAtCell(enemy);
 }
@@ -202,8 +203,18 @@ function hasLineOfSight(enemy, player) {
   return !ray.hit || ray.perpWallDist >= 1;
 }
 
+// D-52: retain a copy of the player's world position only after the existing
+// DDA confirms visibility. A copied point cannot drift with the player object.
+function updateEnemyLastSeenPosition(enemy, player) {
+  if (!hasLineOfSight(enemy, player)) {
+    return false;
+  }
+  enemy.lastSeenPosition = { x: player.posX, y: player.posY };
+  return true;
+}
+
 function updateChase(enemy, player, deltaTime) {
-  if (hasLineOfSight(enemy, player)) {
+  if (updateEnemyLastSeenPosition(enemy, player)) {
     enemy.stateTime = 0;
     moveEnemyToward(enemy, { x: player.posX, y: player.posY }, getChaseStep(enemy, player, deltaTime));
     updateEnemyCell(enemy);
@@ -256,7 +267,7 @@ function choosePatrolNeighbour(enemy) {
 
 // D-41d: an enemy that spots the player growls once, as it starts the chase
 function updatePatrol(enemy, player, deltaTime) {
-  if (hasLineOfSight(enemy, player)) {
+  if (updateEnemyLastSeenPosition(enemy, player)) {
     enemy.state = "chase";
     enemy.stateTime = 0;
     playEnemySound("enemyAlert", enemy, player);
