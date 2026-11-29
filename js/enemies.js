@@ -21,6 +21,10 @@ const enemyInvestigateStopDistance = 0.5;
 const enemyInvestigateStuckTicks = ticksPerSecond;
 // D-53: the walk back to the saved patrol route gets the same cutoff
 const enemyPatrolStuckTicks = ticksPerSecond;
+// D-55: how far a shot is heard, in cells. Sound crosses walls, so hearing
+// does not reuse the sight DDA; an enemy behind a wall still turns toward the
+// shot. Ten cells is well under the 24 cell sight distance.
+const enemyHearingRange = 10;
 // TDD 6.6: the enemy keeps half its width away from walls, so its body never
 // crosses a wall even when it cuts a corner
 const enemyCollisionRadius = enemyWidth / 2;
@@ -251,8 +255,8 @@ function getChaseStep(enemy, player, deltaTime) {
 }
 
 // D-53: losing sight for a full second sends the enemy to look where it last
-// saw the player, instead of walking back to patrol at once. Without a
-// remembered spot it returns to its saved route.
+// knew the player: seen through the DDA (D-52) or heard from a shot (D-55).
+// Without a remembered spot it returns to its saved route.
 function startInvestigate(enemy) {
   if (!enemy.lastSeenPosition) {
     resumePatrol(enemy);
@@ -299,6 +303,30 @@ function updateInvestigate(enemy, player, deltaTime) {
   enemy.stateTime += deltaTime;
   if (enemy.stateTime >= enemyInvestigateTicks) {
     resumePatrol(enemy);
+  }
+}
+
+// D-55: a successful shot is heard within enemyHearingRange of the weapon,
+// walls or not. Whoever hears it investigates the firing position with the
+// D-53 rules; an enemy already chasing is left alone, it knows already. The
+// newest shot wins: hearing again re-targets the search and restarts its timer.
+function alertEnemiesToShot(player) {
+  const originX = player.posX;
+  const originY = player.posY;
+  const rangeSquared = enemyHearingRange * enemyHearingRange;
+  for (const enemies of getActiveEnemyLists(player)) {
+    for (const enemy of enemies) {
+      if (enemy.state === "chase") {
+        continue;
+      }
+      const dx = enemy.posX - originX;
+      const dy = enemy.posY - originY;
+      if (dx * dx + dy * dy > rangeSquared) {
+        continue;
+      }
+      enemy.lastSeenPosition = { x: originX, y: originY };
+      startInvestigate(enemy);
+    }
   }
 }
 

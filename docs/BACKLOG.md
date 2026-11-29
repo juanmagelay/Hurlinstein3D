@@ -182,7 +182,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-52 | Remember the player's last seen position | P1 | 4 | D-05b | done |
 | D-53 | Investigate the last seen position before returning to patrol | P1 | 4 | D-52 | done |
 | D-54 | Give enemies multi-point patrol routes through rooms | P2 | 4 | D-46, D-05 | done |
-| D-55 | Let enemies investigate nearby gunshots | P2 | 4 | D-52, D-13c, D-41b | pending |
+| D-55 | Let enemies investigate nearby gunshots | P2 | 4 | D-52, D-13c, D-41b | done |
 | D-56 | Add a vision cone and a readable detection delay | P2 | 4 | D-05b, D-52 | pending |
 | D-57 | Let alerted enemies share a bounded alert | P2 | 4 | D-53, D-55 | pending |
 | D-58 | Add local enemy navigation and prevent doorway deadlocks | P2 | 4 | D-53, D-27e | pending |
@@ -2913,6 +2913,9 @@ Files: `js/player.js`, `js/projectiles.js`, `js/enemies.js`, tests.
 Decisions:
 - Use the weapon's firing position as the sound source; do not infer hearing from projectile impacts.
 - Choose the hearing range and whether walls attenuate sound before implementation.
+- Team decision: a shot is heard within 10 cells and sound crosses walls; hearing never reuses the sight DDA, so an enemy behind a wall still turns toward the shot.
+- The weapon's firing position is taken where the shot is committed in tryFire; dry clicks, reloads and projectile impacts never alert.
+- Hearing writes the same remembered position as sight and starts the D-53 investigation, re-targeting the search on every new shot. An enemy already chasing is not touched, and hearing plays no extra sound.
 
 ## D-56: Add a vision cone and a readable detection delay
 

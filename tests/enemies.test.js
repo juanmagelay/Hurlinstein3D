@@ -160,6 +160,7 @@ const chasePlayer = { posX: 10.5, posY: 5.5 };
 const losInvestigateTicks = losGlobal("enemyInvestigateTicks");
 const losInvestigateStuckTicks = losGlobal("enemyInvestigateStuckTicks");
 const losInvestigateStopDistance = losGlobal("enemyInvestigateStopDistance");
+const losAlertEnemiesToShot = losGlobal("alertEnemiesToShot");
 const losCells = losGlobal("enemiesByCell");
 
 // D-53: the investigate tests consult the per-cell registry, so each one starts
@@ -185,6 +186,28 @@ function addLosEnemy() {
     stateTime: 0,
   };
   losChunks.set(losChunkKey(0, 0), [enemy]);
+  return enemy;
+}
+
+// D-55: an enemy at an arbitrary cell of the los world, for hearing range tests
+function addLosEnemyAt(cellX, cellY) {
+  const enemy = {
+    id: 7,
+    posX: cellX + 0.5,
+    posY: cellY + 0.5,
+    cellX,
+    cellY,
+    chunkX: Math.floor(cellX / 16),
+    chunkY: Math.floor(cellY / 16),
+    width: 0.3,
+    height: 0.6,
+    state: "idle",
+    stateTime: 0,
+  };
+  const key = losChunkKey(enemy.chunkX, enemy.chunkY);
+  const list = losChunks.get(key) || [];
+  list.push(enemy);
+  losChunks.set(key, list);
   return enemy;
 }
 
@@ -397,6 +420,95 @@ test("D-53 a patrol blocked on the way back re-routes around the wall", () => {
   assert.equal(enemy.state, "patrol");
   assert.deepEqual(JSON.parse(JSON.stringify(enemy.patrolRoute[1])), { x: 5.5, y: 5.5 });
   assert.ok(enemy.posX < 7, "the enemy crossed into the wall cell");
+});
+
+test("D-55 a shot is heard through walls within ten cells", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  losSetWall(true);
+
+  assert.equal(losHasLineOfSight(enemy, chasePlayer), false);
+  losAlertEnemiesToShot(chasePlayer);
+
+  assert.equal(enemy.state, "investigate");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(enemy.lastSeenPosition)),
+    { x: chasePlayer.posX, y: chasePlayer.posY },
+  );
+});
+
+test("D-55 an enemy beyond the hearing range is not alerted", () => {
+  resetLosWorld();
+  const near = addLosEnemy();
+  const far = addLosEnemyAt(22, 5);
+  losSetWall(false);
+
+  losAlertEnemiesToShot(chasePlayer);
+
+  assert.equal(near.state, "investigate");
+  assert.equal(far.state, "idle");
+  assert.equal(far.lastSeenPosition, undefined);
+});
+
+test("D-55 a shot does not re-alert an enemy already chasing", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  enemy.state = "chase";
+  enemy.stateTime = 30;
+  enemy.lastSeenPosition = { x: 9.25, y: 4.75 };
+  losSetWall(true);
+
+  losAlertEnemiesToShot(chasePlayer);
+
+  assert.equal(enemy.state, "chase");
+  assert.equal(enemy.stateTime, 30);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(enemy.lastSeenPosition)),
+    { x: 9.25, y: 4.75 },
+  );
+});
+
+test("D-55 a repeat shot re-targets the search to the newest origin", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  losSetWall(true);
+  const shooter = { posX: 10.5, posY: 5.5 };
+
+  losAlertEnemiesToShot(shooter);
+  assert.equal(enemy.state, "investigate");
+  enemy.stateTime = 200;
+
+  shooter.posX = 4.5;
+  shooter.posY = 9.5;
+  losAlertEnemiesToShot(shooter);
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(enemy.lastSeenPosition)),
+    { x: 4.5, y: 9.5 },
+  );
+  assert.equal(enemy.stateTime, 0);
+  assert.equal(enemy.investigateStuckTime, 0);
+});
+
+test("D-55 the dry click and the reload never alert, the real shot does", () => {
+  resetLosWorld();
+  const enemy = addLosEnemy();
+  losSetWall(true);
+  const shooter = { posX: 10.5, posY: 5.5, ammo: 0, reloading: false, shotCooldown: 0 };
+  const tryFire = losGlobal("tryFire");
+
+  assert.equal(tryFire(shooter), false);
+  assert.equal(enemy.state, "idle");
+
+  shooter.reloading = true;
+  assert.equal(tryFire(shooter), false);
+  assert.equal(enemy.state, "idle");
+
+  shooter.reloading = false;
+  shooter.ammo = 6;
+  assert.equal(tryFire(shooter), true);
+  assert.equal(shooter.ammo, 5);
+  assert.equal(enemy.state, "investigate");
 });
 
 // D-54: one room from (2, 2) to (7, 7) with walls everywhere else, so a room
