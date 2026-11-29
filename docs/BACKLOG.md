@@ -183,7 +183,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-53 | Investigate the last seen position before returning to patrol | P1 | 4 | D-52 | done |
 | D-54 | Give enemies multi-point patrol routes through rooms | P2 | 4 | D-46, D-05 | done |
 | D-55 | Let enemies investigate nearby gunshots | P2 | 4 | D-52, D-13c, D-41b | done |
-| D-57 | Let alerted enemies share a bounded alert | P2 | 4 | D-53, D-55 | pending |
+| D-57 | Let alerted enemies share a bounded alert | P2 | 4 | D-53, D-55 | done |
 | D-58 | Add local enemy navigation and prevent doorway deadlocks | P2 | 4 | D-53, D-27e | pending |
 | D-59 | Give the boss distinct behavior phases | P2 | 4 | D-19c, D-21c, D-53 | pending |
 | D-60a | Replace landmark classrooms with infirmaries | P1 | 4 | D-49 | done |
@@ -2929,6 +2929,10 @@ Files: `js/enemies.js`, `js/world.js`, tests.
 Decisions:
 - Share a position and alert reason, not a permanent global player marker.
 - Keep alert state local to nearby active enemies.
+- Team decision: only the enemy that sees the player shouts; a heard shot is not re-shared, so the shot keeps its ten cell range from the weapon.
+- The shout reaches eight cells from the sighting enemy, crosses walls like any sound, and hands the seen position to its neighbours, who investigate it with the D-53 rules.
+- One rule for every alert: chasing enemies are never touched, the newest report wins, and an alerted enemy never starts another alert, so the chain stops at one hop.
+- No reason field is stored: a sighted and a heard position both end in the same investigation, so the position itself is the shared knowledge.
 
 ## D-58: Add local enemy navigation and prevent doorway deadlocks
 

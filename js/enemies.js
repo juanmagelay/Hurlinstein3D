@@ -25,6 +25,9 @@ const enemyPatrolStuckTicks = ticksPerSecond;
 // does not reuse the sight DDA; an enemy behind a wall still turns toward the
 // shot. Ten cells is well under the 24 cell sight distance.
 const enemyHearingRange = 10;
+// D-57: how far an enemy's shout reaches, in cells. A shout carries less than
+// a shotgun blast, crosses walls like any sound, and never bounces onward.
+const enemyAlertShareDistance = 8;
 // TDD 6.6: the enemy keeps half its width away from walls, so its body never
 // crosses a wall even when it cuts a corner
 const enemyCollisionRadius = enemyWidth / 2;
@@ -270,11 +273,12 @@ function startInvestigate(enemy) {
 // D-53: walk to the remembered spot, then return to the saved patrol route:
 // on arriving, when the search time runs out, or when nothing moved for a
 // full second because a wall blocks the way. Seeing the player again goes
-// back to chase.
+// back to chase and warns its neighbours (D-57).
 function updateInvestigate(enemy, player, deltaTime) {
   if (updateEnemyLastSeenPosition(enemy, player)) {
     enemy.state = "chase";
     enemy.stateTime = 0;
+    shareSightingWithNeighbours(enemy, player);
     return;
   }
   const target = enemy.lastSeenPosition;
@@ -326,6 +330,31 @@ function alertEnemiesToShot(player) {
       }
       enemy.lastSeenPosition = { x: originX, y: originY };
       startInvestigate(enemy);
+    }
+  }
+}
+
+// D-57: an enemy that just saw the player shouts. Neighbours within
+// enemyAlertShareDistance of the shouter investigate the position it saw,
+// with the same rules as hearing a shot: chasing enemies are left alone (the
+// shouter itself is already chasing when it calls) and the newest report
+// wins. The shout never cascades: investigating a shout never starts another.
+function shareSightingWithNeighbours(enemy, player) {
+  const shoutX = enemy.posX;
+  const shoutY = enemy.posY;
+  const rangeSquared = enemyAlertShareDistance * enemyAlertShareDistance;
+  for (const enemies of getActiveEnemyLists(player)) {
+    for (const other of enemies) {
+      if (other === enemy || other.state === "chase") {
+        continue;
+      }
+      const dx = other.posX - shoutX;
+      const dy = other.posY - shoutY;
+      if (dx * dx + dy * dy > rangeSquared) {
+        continue;
+      }
+      other.lastSeenPosition = { x: player.posX, y: player.posY };
+      startInvestigate(other);
     }
   }
 }
@@ -419,6 +448,7 @@ function choosePatrolNeighbour(enemy) {
 }
 
 // D-41d: an enemy that spots the player growls once, as it starts the chase.
+// D-57: the sighting is shouted to the enemies near the spotter.
 // D-53: a resumed route can be far away, so a full second without moving
 // gives up on it and picks a fresh route around the current cell.
 function updatePatrol(enemy, player, deltaTime) {
@@ -426,6 +456,7 @@ function updatePatrol(enemy, player, deltaTime) {
     enemy.state = "chase";
     enemy.stateTime = 0;
     playEnemySound("enemyAlert", enemy, player);
+    shareSightingWithNeighbours(enemy, player);
     return;
   }
   const target = enemy.patrolRoute[enemy.patrolTargetIndex];

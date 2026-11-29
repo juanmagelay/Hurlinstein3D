@@ -511,6 +511,115 @@ test("D-55 the dry click and the reload never alert, the real shot does", () => 
   assert.equal(enemy.state, "investigate");
 });
 
+test("D-57 an enemy that sees the player warns its neighbours through walls", () => {
+  resetLosWorld();
+  const shouter = addLosEnemyAt(8, 5);
+  shouter.state = "patrol";
+  shouter.patrolRoute = [{ x: 8.5, y: 5.5 }, { x: 9.5, y: 5.5 }];
+  shouter.patrolTargetIndex = 1;
+  const neighbour = addLosEnemyAt(5, 5);
+  losSetWall(true);
+
+  losUpdateEnemies(chasePlayer, 1);
+
+  assert.equal(shouter.state, "chase");
+  assert.equal(neighbour.state, "investigate");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(neighbour.lastSeenPosition)),
+    { x: chasePlayer.posX, y: chasePlayer.posY },
+  );
+});
+
+test("D-57 an investigating enemy that re-sees the player shouts too", () => {
+  resetLosWorld();
+  const spotter = addLosEnemyAt(8, 5);
+  spotter.state = "investigate";
+  spotter.stateTime = 0;
+  spotter.investigateStuckTime = 0;
+  spotter.lastSeenPosition = { x: 9.5, y: 5.5 };
+  const neighbour = addLosEnemyAt(5, 5);
+  losSetWall(true);
+
+  losUpdateEnemies(chasePlayer, 1);
+
+  assert.equal(spotter.state, "chase");
+  assert.equal(neighbour.state, "investigate");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(neighbour.lastSeenPosition)),
+    { x: chasePlayer.posX, y: chasePlayer.posY },
+  );
+});
+
+test("D-57 the shout reaches eight cells across a chunk border and never bounces", () => {
+  resetLosWorld();
+  const farPlayer = { posX: 26.5, posY: 5.5 };
+  // The shouter sees the far player; two enemies wait west of the chunk
+  // border at cell 0, one exactly at shout range and one past it
+  const shouter = addLosEnemyAt(3, 5);
+  shouter.state = "patrol";
+  shouter.patrolRoute = [{ x: 3.5, y: 5.5 }, { x: 4.5, y: 5.5 }];
+  shouter.patrolTargetIndex = 1;
+  const withinReach = addLosEnemyAt(-5, 5);
+  const tooFar = addLosEnemyAt(-6, 5);
+  losSetWall(false);
+
+  losUpdateEnemies(farPlayer, 1);
+
+  assert.equal(shouter.state, "chase");
+  assert.equal(withinReach.state, "investigate");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(withinReach.lastSeenPosition)),
+    { x: farPlayer.posX, y: farPlayer.posY },
+  );
+  assert.equal(tooFar.state, "idle");
+  assert.equal(tooFar.lastSeenPosition, undefined);
+});
+
+test("D-57 a chasing neighbour ignores the shout", () => {
+  resetLosWorld();
+  const shouter = addLosEnemyAt(8, 5);
+  shouter.state = "patrol";
+  shouter.patrolRoute = [{ x: 8.5, y: 5.5 }, { x: 9.5, y: 5.5 }];
+  shouter.patrolTargetIndex = 1;
+  const chaser = addLosEnemyAt(5, 5);
+  chaser.state = "chase";
+  chaser.stateTime = 30;
+  chaser.lastSeenPosition = { x: 9.25, y: 4.75 };
+  losSetWall(true);
+
+  losUpdateEnemies(chasePlayer, 1);
+
+  assert.equal(shouter.state, "chase");
+  assert.equal(chaser.state, "chase");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(chaser.lastSeenPosition)),
+    { x: 9.25, y: 4.75 },
+  );
+});
+
+test("D-57 an investigating neighbour re-targets to the newest sighting", () => {
+  resetLosWorld();
+  const shouter = addLosEnemyAt(8, 5);
+  shouter.state = "patrol";
+  shouter.patrolRoute = [{ x: 8.5, y: 5.5 }, { x: 9.5, y: 5.5 }];
+  shouter.patrolTargetIndex = 1;
+  const searcher = addLosEnemyAt(5, 5);
+  searcher.state = "investigate";
+  searcher.stateTime = 200;
+  searcher.investigateStuckTime = 0;
+  searcher.lastSeenPosition = { x: 3.5, y: 3.5 };
+  losSetWall(true);
+
+  losUpdateEnemies(chasePlayer, 1);
+
+  assert.equal(shouter.state, "chase");
+  assert.equal(searcher.state, "investigate");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(searcher.lastSeenPosition)),
+    { x: chasePlayer.posX, y: chasePlayer.posY },
+  );
+});
+
 // D-54: one room from (2, 2) to (7, 7) with walls everywhere else, so a room
 // enemy has a bounded patrol area and the far player never interrupts.
 const roomWorld = loadScripts();
