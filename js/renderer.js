@@ -1013,8 +1013,10 @@ function updateFloorCasting(surface, camera, enabled) {
 // D-45c: windows belong to a room facade, not to arbitrary wall cells.
 const roomWallDecorationCache = new WeakMap();
 
-function getWallVariant(mapX, mapY, side = 0, camera = null) {
-  const room = getWindowRoomAtWall(mapX, mapY, side, camera);
+// D-65a: windows, props and signs belong to the face that looks into their
+// room, so a corridor or a neighbouring room never sees them.
+function getWallVariant(mapX, mapY, side, camera) {
+  const room = getWallFaceRoom(mapX, mapY, side, camera);
   if (!room) {
     return 0;
   }
@@ -1037,8 +1039,31 @@ function getWallVariant(mapX, mapY, side = 0, camera = null) {
   return sign ? sign.variant : 0;
 }
 
-function getWallArchetype(mapX, mapY, side = 0, camera = null) {
-  return getRoomStyleAtWall(mapX, mapY, side, camera)?.archetype || "corridor";
+// D-63 / D-65a: the face takes the colors of the room it looks into, corner
+// rows included; a face that looks into a corridor keeps the corridor plaster.
+function getWallArchetype(mapX, mapY, side, camera) {
+  return getWallFaceRoom(mapX, mapY, side, camera)?.archetype || "corridor";
+}
+
+// D-65a: the room that owns the wall face the camera sees, or null for a
+// corridor face. The ray reached that face through the air cell in front of
+// it: a side 0 face (TDD 3.3) is seen from the west when the camera is west
+// of the wall cell and from the east otherwise; a side 1 face, from the north
+// or the south. Two rooms that share a one-cell partition each own their face.
+function getWallFaceRoom(mapX, mapY, side, camera) {
+  let frontX = mapX;
+  let frontY = mapY;
+  if (side === 0) {
+    frontX = camera.posX < mapX ? mapX - 1 : mapX + 1;
+  } else {
+    frontY = camera.posY < mapY ? mapY - 1 : mapY + 1;
+  }
+  const cx = Math.floor(frontX / chunkSize);
+  const cy = Math.floor(frontY / chunkSize);
+  const rooms = roomsByChunk.get(getChunkKey(cx, cy)) || [];
+  return rooms.find((room) =>
+    frontX >= room.x && frontX < room.x + room.width &&
+    frontY >= room.y && frontY < room.y + room.height) || null;
 }
 
 function getRoomWallDecorations(room) {
@@ -1117,52 +1142,6 @@ function getRoomSignCells(
     selected.push({ ...candidate, variant, exit: { x: exit.x, y: exit.y } });
   }
   return selected;
-}
-
-// TDD 4.2 / D-45c: room bounds decide which wall cells can hold windows.
-function getWindowRoomAtWall(mapX, mapY, side, camera = null) {
-  const cx = Math.floor(mapX / chunkSize);
-  const cy = Math.floor(mapY / chunkSize);
-  const rooms = roomsByChunk.get(getChunkKey(cx, cy)) || [];
-  const candidates = rooms.filter((room) => {
-    if (side === 0) {
-      return (mapX === room.x - 1 || mapX === room.x + room.width) &&
-        mapY > room.y && mapY < room.y + room.height - 1;
-    }
-    return (mapY === room.y - 1 || mapY === room.y + room.height) &&
-      mapX > room.x && mapX < room.x + room.width - 1;
-  });
-  return chooseRoomAtWall(candidates, camera);
-}
-
-// D-63: color every perimeter wall cell, including corners. Decoration
-// placement keeps its stricter interior-facade checks above.
-function getRoomStyleAtWall(mapX, mapY, side, camera = null) {
-  const cx = Math.floor(mapX / chunkSize);
-  const cy = Math.floor(mapY / chunkSize);
-  const rooms = roomsByChunk.get(getChunkKey(cx, cy)) || [];
-  const candidates = rooms.filter((room) => {
-    if (side === 0) {
-      return (mapX === room.x - 1 || mapX === room.x + room.width) &&
-        mapY >= room.y && mapY < room.y + room.height;
-    }
-    return (mapY === room.y - 1 || mapY === room.y + room.height) &&
-      mapX >= room.x && mapX < room.x + room.width;
-  });
-  return chooseRoomAtWall(candidates, camera);
-}
-
-function chooseRoomAtWall(candidates, camera) {
-  if (candidates.length <= 1 || !camera) {
-    return candidates[0] || null;
-  }
-
-  // D-63: two rooms can share a one-cell partition. Choose the face the player
-  // stands in, rather than whichever room happens to be first in the chunk list.
-  return candidates.find((room) =>
-    camera.posX >= room.x && camera.posX < room.x + room.width &&
-    camera.posY >= room.y && camera.posY < room.y + room.height) ||
-    candidates[0];
 }
 
 // D-45c: one selected facade per room, with at most two separated windows.
@@ -1427,10 +1406,9 @@ function drawTexturedWalls(graphics, camera, wallStrips) {
     const wallMiddleY = getScreenYAtHeight(0.5, distance, camera);
     const archetype = getWallArchetype(ray.mapX, ray.mapY, ray.side, camera);
     const variant = getWallVariant(ray.mapX, ray.mapY, ray.side, camera);
-    sprite.texture =
-      (wallTextureColumns[archetype][variant] || wallTextureColumns.corridor[variant])[
-        getWallTextureX(camera, x, ray)
-      ];
+    // D-65a: a variant this archetype never prepared falls back to its plaster
+    const textureColumns = wallTextureColumns[archetype][variant] || wallTextureColumns[archetype][0];
+    sprite.texture = textureColumns[getWallTextureX(camera, x, ray)];
     sprite.position.set(x, wallMiddleY - lineHeight / 2);
     sprite.width = stripWidth;
     sprite.height = lineHeight;
@@ -1511,8 +1489,14 @@ function getMedicalKitHeight(time) {
 }
 
 // D-60b: draw the floating kit and its subtle halo behind wall depth.
+// D-65c: the strips of each part are gathered and painted with one fill()
+// per color (TDD 6.5), and a kit nearer than its pickup reach is not drawn:
+// walking over it at full health would otherwise fill the lower screen.
 function drawMedicalKits(graphics, camera) {
   graphics.clear();
+  const haloStrips = [];
+  const bodyStrips = [];
+  const crossStrips = [];
   const cx = Math.floor(camera.posX / chunkSize);
   const cy = Math.floor(camera.posY / chunkSize);
   for (let y = cy - 2; y <= cy + 2; y += 1) {
@@ -1520,24 +1504,34 @@ function drawMedicalKits(graphics, camera) {
       const kit = medicalKitsByChunk.get(getChunkKey(x, y));
       if (!kit || kit.consumed) continue;
       const projection = getEnemyProjection({ posX: kit.x, posY: kit.y }, camera);
-      if (projection.depth <= 0 || projection.depth > maxRayDistance) continue;
+      if (projection.depth < medicalKitPickupRadius || projection.depth > maxRayDistance) continue;
       const box = getStandingSpriteBox(projection.transformX, projection.depth, 0.45, 0.35, camera);
       box.top -= screenHeight * getMedicalKitHeight(getGameTime()) / projection.depth;
-      const strips = getVisibleStripXs(box, projection.depth);
-      for (const strip of strips) {
+      for (const strip of getVisibleStripXs(box, projection.depth)) {
         const center = strip + gameSettings.stripWidth / 2;
         const relative = (center - box.left) / box.width;
-        graphics.rect(strip, box.top - box.height * 0.12, gameSettings.stripWidth, box.height * 1.24)
-          .fill({ color: 0x78e8a0, alpha: 0.2 });
-        graphics.rect(strip, box.top, gameSettings.stripWidth, box.height).fill(0xd6ded0);
+        haloStrips.push(getKitStrip(strip, box, -0.12, 1.12));
+        bodyStrips.push(getKitStrip(strip, box, 0, 1));
         if (relative >= 0.4 && relative <= 0.6) {
-          graphics.rect(strip, box.top + box.height * 0.18, gameSettings.stripWidth, box.height * 0.64).fill(0xb32632);
+          crossStrips.push(getKitStrip(strip, box, 0.18, 0.82));
         } else if (relative >= 0.2 && relative <= 0.8) {
-          graphics.rect(strip, box.top + box.height * 0.4, gameSettings.stripWidth, box.height * 0.2).fill(0xb32632);
+          crossStrips.push(getKitStrip(strip, box, 0.4, 0.6));
         }
       }
     }
   }
+  fillStrips(graphics, haloStrips, { color: 0x78e8a0, alpha: 0.2 });
+  fillStrips(graphics, bodyStrips, 0xd6ded0);
+  fillStrips(graphics, crossStrips, 0xb32632);
+}
+
+// D-65c: one strip of a kit part, from a top to a bottom fraction of its box
+function getKitStrip(x, box, topFraction, bottomFraction) {
+  return {
+    x,
+    drawStart: box.top + box.height * topFraction,
+    drawEnd: box.top + box.height * bottomFraction,
+  };
 }
 
 // D-04c2: the strips a box covers, from the strip that holds its left edge to

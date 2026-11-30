@@ -767,6 +767,53 @@ test("D-58 a crowded chase detours through the free lane", () => {
   assert.ok(maxY > 5.5, "the enemy never used the free lane");
 });
 
+// D-65b: a one-wide corridor. The chaser is pressed between a standing body
+// ahead and another one behind, so its side cell is held by the rear body.
+// Once the body ahead is gone, the chase has to take over again.
+test("D-65b a step aside that cannot move is dropped and the chase resumes", () => {
+  const corridor = loadScripts();
+  corridor("getCell = function (x, y) { return y === 5 && x >= 0 && x <= 30 ? 0 : 1; }");
+  corridor("gameRandom = function () { return 0; }");
+  corridor("roomsByChunk.clear(); enemiesByChunk.clear(); enemiesByCell.clear()");
+  function addBody(posX, state) {
+    const cellX = Math.floor(posX);
+    corridor(`globalThis.lastBody = {
+      id: ${Math.round(posX * 100)}, posX: ${posX}, posY: 5.5, cellX: ${cellX}, cellY: 5,
+      chunkX: 0, chunkY: 0, width: 0.3, height: 0.6, state: ${JSON.stringify(state)},
+      stateTime: ${state === "idle" ? -1e9 : 0}, navStuckTime: 0,
+    }`);
+    const body = corridor("lastBody");
+    const key = corridor("getChunkKey")(0, 0);
+    const list = corridor("enemiesByChunk").get(key) || [];
+    list.push(body);
+    corridor("enemiesByChunk").set(key, list);
+    corridor("registerEnemyAtCell")(body);
+    return body;
+  }
+  const ahead = addBody(6.5, "idle");
+  const chaser = addBody(7.2, "chase");
+  addBody(7.9, "idle");
+  const player = { posX: 2, posY: 5.5 };
+  const update = corridor("updateEnemies");
+
+  let steppedAside = false;
+  for (let ticks = 0; ticks < 180; ticks += 1) {
+    update(player, 1);
+    steppedAside = steppedAside || Boolean(chaser.stepAsideTarget);
+  }
+  assert.ok(steppedAside, "the jammed chase never tried to step aside");
+
+  corridor("removeEnemyFromChunk")(ahead);
+  corridor("removeEnemyFromCell")(ahead);
+  for (let ticks = 0; ticks < 600; ticks += 1) {
+    update(player, 1);
+  }
+  assert.equal(chaser.state, "chase");
+  assert.equal(chaser.stepAsideTarget, null);
+  const distance = Math.hypot(chaser.posX - player.posX, chaser.posY - player.posY);
+  assert.ok(distance <= 0.6, `the chase never resumed: ${distance}`);
+});
+
 // D-54: one room from (2, 2) to (7, 7) with walls everywhere else, so a room
 // enemy has a bounded patrol area and the far player never interrupts.
 const roomWorld = loadScripts();

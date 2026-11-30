@@ -253,12 +253,7 @@ function updateChase(enemy, player, deltaTime) {
     enemy.stateTime = 0;
     // D-58: finish the side step first: the jam only clears when one yields
     if (enemy.stepAsideTarget) {
-      moveEnemyToward(enemy, enemy.stepAsideTarget, getChaseStep(enemy, player, deltaTime));
-      updateEnemyCell(enemy);
-      if (Math.abs(enemy.posX - enemy.stepAsideTarget.x) < 0.001 &&
-          Math.abs(enemy.posY - enemy.stepAsideTarget.y) < 0.001) {
-        enemy.stepAsideTarget = null;
-      }
+      updateStepAside(enemy, player, deltaTime);
       return;
     }
     if (moveEnemyWithNavigation(enemy, { x: player.posX, y: player.posY }, getChaseStep(enemy, player, deltaTime))) {
@@ -788,6 +783,32 @@ function startStepAside(enemy, player) {
   const aside = findStepAsideCell(enemy, player.posX, player.posY);
   if (aside !== null) {
     enemy.stepAsideTarget = aside;
+  }
+}
+
+// D-58: walks to the side cell and drops it on arrival. D-65b: the side cell
+// is chosen by distance alone, so another body can stand in the way or a
+// wall can hide it; a full second without moving drops it too, and the
+// chase takes over again instead of pressing there while it sees the player.
+function updateStepAside(enemy, player, deltaTime) {
+  const target = enemy.stepAsideTarget;
+  const beforeX = enemy.posX;
+  const beforeY = enemy.posY;
+  moveEnemyToward(enemy, target, getChaseStep(enemy, player, deltaTime));
+  updateEnemyCell(enemy);
+  if (Math.abs(enemy.posX - target.x) < 0.001 && Math.abs(enemy.posY - target.y) < 0.001) {
+    enemy.stepAsideTarget = null;
+    enemy.navStuckTime = 0;
+    return;
+  }
+  if (enemy.posX !== beforeX || enemy.posY !== beforeY) {
+    enemy.navStuckTime = 0;
+    return;
+  }
+  enemy.navStuckTime += deltaTime;
+  if (enemy.navStuckTime >= enemyNavStuckTicks) {
+    enemy.stepAsideTarget = null;
+    enemy.navStuckTime = 0;
   }
 }
 

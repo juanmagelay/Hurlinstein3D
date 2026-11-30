@@ -4,7 +4,7 @@ Source of truth: `docs/TDD.md` (TDD v1.2, updated on 2026-11-28). Work follows t
 
 Branches: every story is committed on `develop`, and once validated `develop` is merged into `main` (fast forward). `main` never gets direct commits. Details in `CLAUDE.md` section 10.3.
 
-Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d.
+Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d. The review of D-45a to D-64 on 2026-11-30 adds D-65a to D-65d, with the freeze fix first.
 
 | ID | Story | Priority | TDD phase | Depends on | Status |
 |---|---|---|---|---|---|
@@ -192,6 +192,10 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-62 | Show verified next rooms on exit signs | P1 | 4 | D-48, D-60a | done |
 | D-63 | Give room archetypes distinct visual identities | P1 | 4 | D-46, D-47, D-50, D-60a | done |
 | D-64 | Sync the TDD and README with the finished AI | P2 | 4 | D-52, D-53, D-54, D-55, D-57, D-58, D-59a, D-59b | done |
+| D-65a | Give each wall face the room it looks into: fix the missing texture freeze, keep decorations inside their room | P0 | 4 | D-45c, D-47, D-62, D-63 | done |
+| D-65b | Drop a step aside that cannot move, so the chase resumes | P1 | 4 | D-58 | done |
+| D-65c | Hide a medical kit within its pickup reach and paint it with one fill per color | P2 | 4 | D-60b | done |
+| D-65d | Docs after the review of D-45a to D-64: duplicated TDD paragraph, infirmaries in TDD 4.2 and the README, status line | P2 | 4 | D-64 | done |
 
 ## Backlog review (2026-11-20)
 
@@ -2986,6 +2990,68 @@ Files: `docs/TDD.md`, `README.md`, `docs/BACKLOG.md`.
 Decisions:
 - Follow the D-43 precedent and close the cycle with a documentation sync, proposed once the backlog emptied on 2026-11-29.
 - The boss paragraph drops the "same speeds as a regular enemy" claim, false since D-59a; every other sentence stays as it was.
+
+## Review of D-45a to D-64 (2026-11-30)
+
+Alejo's 28 commits on `develop` (D-45a to D-64) were reviewed before the merge to `main`: 424 of 424 tests passed, `node --check` passed on every `js/` file, and the team found the healing kit and the exit signs working well in play. Seeded simulations over 60 worlds and a headless Chrome run found three defects and a few doc gaps, fixed in D-65a to D-65d. The cleanups listed at the end were left for the team to decide.
+
+## D-65a: Give each wall face the room it looks into
+
+Acceptance criteria:
+- No wall face asks for a texture its archetype never prepared. Seed 2, standing in the office at (56.5, 9.5) and looking west, used to throw a TypeError inside the ticker and freeze the game.
+- Windows, props, signs and room colors show only on the faces that look into their room. The face of a room wall that looks into a corridor keeps the corridor plaster (TDD 2.3.6).
+- Two rooms that share a one-cell partition each show their own material and decorations on their own face.
+
+Files: `js/renderer.js`, `tests/renderer.test.js`.
+
+Decisions:
+- The face is resolved from the camera and the wall cell: a side 0 face is seen from the west when the camera is west of the cell, and a side 1 face from the north when the camera is north of it. The room that holds the air cell in front of that face owns it, or none for a corridor. This replaces the two perimeter lookups and the camera-room tie break of D-45c and D-63, which could pick the material from one room and the decoration from the other.
+- The decoration placement of D-45c, D-47 and D-62 is unchanged; only the face that shows it changed.
+- A variant an archetype never prepared falls back to that archetype's plaster instead of reading an undefined texture.
+- Regression tests: decorations and colors seen from inside and outside a room, and every face of every room wall in three generated worlds finds a prepared texture. Both fail on the D-64 code.
+
+## D-65b: Drop a step aside that cannot move
+
+Acceptance criteria:
+- A jammed chase that picked a side cell it cannot reach gives it up after a full second without moving and chases again.
+- An enemy that reaches its side cell behaves as in D-58.
+
+Files: `js/enemies.js`, `tests/enemies.test.js`.
+
+Decisions:
+- `findStepAsideCell` chooses by distance alone, so another body can hold the way or a wall can hide the cell. Before, only arriving or losing sight of the player ended the step aside, and a simulated chaser stood still for 20 seconds in front of a cleared corridor.
+- The cutoff reuses `navStuckTime` and `enemyNavStuckTicks`, the one second of D-58. A reachability search for the side cell was not added: the cutoff alone ends the freeze, and a still jammed enemy simply yields again.
+
+## D-65c: Hide a medical kit within its pickup reach
+
+Acceptance criteria:
+- A kit nearer than its pickup reach is not drawn, so walking over it at full health no longer fills the lower half of the screen.
+- The halo, the body and the cross are painted with one fill() each, like the wall strips (TDD 6.5, CLAUDE.md 8.4).
+
+Files: `js/renderer.js`, `js/world.js`, `tests/renderer.test.js`.
+
+Decisions:
+- `medicalKitPickupRadius` (0.5 cells) and `medicalKitHealShare` (0.5) name the literals of D-60b; the renderer uses the same reach as the pickup.
+
+## D-65d: Docs after the review
+
+Acceptance criteria:
+- TDD 2.3.6 lists the wall bullet once (it was duplicated) and says that room decorations and colors face into their room.
+- TDD 4.2 includes the infirmary, its 8 by 8 room and its separate seeded roll.
+- The README play guide and file map mention room types, exit signs, infirmaries and healing kits.
+- The status line of `CLAUDE.md` matches the backlog.
+
+Files: `docs/TDD.md`, `README.md`, `CLAUDE.md`, `docs/BACKLOG.md`.
+
+Decisions:
+- A few new TDD sentences set a fact against what it is not ("oír no es ver", "no negro puro"); they were reworded to state the fact directly, as the team asked for the rest of the TDD.
+- The `CLAUDE.md` git rule that Alejo changed (the agent may now commit) is left for Juanma to confirm.
+
+Cleanups found in the review, not done (pending the team):
+- The sign variants 6 to 34 (`drawRoomSign`, `drawMirroredRoomSign`, `roomSignArchetypeLabels`, `roomSignArchetypeIndexes`) are never prepared or returned since D-62 and can be removed.
+- `drawDestinationSign` ignores its direction, so the four direction variants of each destination are the same image: 120 wall canvases are prepared where 45 would do.
+- The boss phase thresholds (above 3, 3 and 2, 1) are absolute, so a boss given more hit points from the admin panel spends the extra hits in the full phase.
+- `getNavigationWaypoint` keys its visited cells with `getChunkKey`; it works, since Cantor is unique for any pair, but the name reads as a chunk.
 
 ## Desirables
 

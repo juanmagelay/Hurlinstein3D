@@ -8,6 +8,11 @@ const roomArchetypeGridsByChunk = new Map();
 const roomArchetypeIds = { classroom: 1, laboratory: 2, office: 3, infirmary: 4 };
 // D-60b: one persistent kit per infirmary chunk, cleared on a new game.
 const medicalKitsByChunk = new Map();
+// D-60b: the player picks a kit up within this distance, in cells, and it
+// restores this share of the maximum health. D-65c: the renderer stops
+// drawing a kit nearer than the same reach.
+const medicalKitPickupRadius = 0.5;
+const medicalKitHealShare = 0.5;
 // D-62: destination searches run once for each generated room.
 const roomExitDestinations = new WeakMap();
 // TDD 2.3.2: every enemy is listed in the chunk it stands in and in its cell
@@ -178,10 +183,10 @@ function collectMedicalKit(player) {
   }
   const dx = player.posX - kit.x;
   const dy = player.posY - kit.y;
-  if (dx * dx + dy * dy > 0.5 * 0.5) {
+  if (dx * dx + dy * dy > medicalKitPickupRadius * medicalKitPickupRadius) {
     return false;
   }
-  player.health = Math.min(player.maxHealth, player.health + player.maxHealth * 0.5);
+  player.health = Math.min(player.maxHealth, player.health + player.maxHealth * medicalKitHealShare);
   kit.consumed = true;
   return true;
 }

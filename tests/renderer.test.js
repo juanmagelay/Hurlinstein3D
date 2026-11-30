@@ -432,6 +432,72 @@ test("D-63 shared partition walls use the archetype of the side the player sees"
   }
 });
 
+// D-65a: the outer face of a room wall looks into a corridor, so it keeps the
+// corridor plaster with no window or prop, while the inner face shows them.
+test("D-65a room decorations and colors face only into their room", () => {
+  const world = loadScripts();
+  world("getCell = function () { return 1; }");
+  world("roomsByChunk.set(getChunkKey(0, 0), [{ x: 3, y: 3, width: 8, height: 8, archetype: 'classroom' }])");
+  const room = world("roomsByChunk.get(getChunkKey(0, 0))[0]");
+  const decorations = world("getRoomWallDecorations")(room);
+  const cells = [...decorations.windows, ...decorations.props];
+  assert.ok(decorations.windows.length > 0 && decorations.props.length === 1);
+  const variantFor = world("getWallVariant");
+  const archetypeFor = world("getWallArchetype");
+  const facadeFor = world("getRoomFacadeForWall");
+  for (const cell of cells) {
+    const facade = facadeFor(room, cell.x, cell.y);
+    const side = facade < 2 ? 1 : 0;
+    const normalX = facade === 2 ? -1 : facade === 3 ? 1 : 0;
+    const normalY = facade === 0 ? -1 : facade === 1 ? 1 : 0;
+    const inside = { posX: cell.x - normalX + 0.5, posY: cell.y - normalY + 0.5 };
+    const outside = { posX: cell.x + normalX + 0.5, posY: cell.y + normalY + 0.5 };
+    assert.ok(variantFor(cell.x, cell.y, side, inside) > 0);
+    assert.equal(archetypeFor(cell.x, cell.y, side, inside), "classroom");
+    assert.equal(variantFor(cell.x, cell.y, side, outside), 0);
+    assert.equal(archetypeFor(cell.x, cell.y, side, outside), "corridor");
+  }
+});
+
+// D-65a: a prop of one room on a partition that is a corner row of the next
+// room once asked for a texture the next room never prepared, and the ticker
+// threw. Every face of every generated room wall must find its texture.
+test("D-65a every generated room wall face finds a prepared texture", () => {
+  const world = loadScripts();
+  world(`sliceTextureColumns = function (canvas) { return [canvas.variant]; };
+    createWallTextureCanvas = function (variant, archetype) { return { variant, archetype }; };
+    initWallTextures();`);
+  const missing = world(`(function () {
+    const missing = [];
+    for (const seed of [2, 8831, 40417]) {
+      resetGame(seed);
+      for (let cy = -2; cy <= 2; cy += 1) {
+        for (let cx = -2; cx <= 4; cx += 1) {
+          for (const room of getRoomsForChunk(cx, cy)) {
+            for (let x = room.x - 1; x <= room.x + room.width; x += 1) {
+              for (let y = room.y - 1; y <= room.y + room.height; y += 1) {
+                if (getCell(x, y) !== 1) continue;
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                  if (getCell(x + dx, y + dy) !== 0) continue;
+                  const camera = { posX: x + dx + 0.5, posY: y + dy + 0.5 };
+                  const side = dx !== 0 ? 0 : 1;
+                  const archetype = getWallArchetype(x, y, side, camera);
+                  const variant = getWallVariant(x, y, side, camera);
+                  if (!wallTextureColumns[archetype][variant]) {
+                    missing.push({ seed, x, y, side, archetype, variant });
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return JSON.stringify(missing);
+  })()`);
+  assert.deepEqual(JSON.parse(missing), []);
+});
+
 test("D-63 exit sign textures use their room's wall material", () => {
   const restore = getGlobal(`(function () {
     const oldColumns = wallTextureColumns;
@@ -482,8 +548,10 @@ test("D-45c rooms get at most two separated windows on one deterministic facade"
       variants.push({ x: room.x - 1, y, side: 0 });
       variants.push({ x: room.x + room.width, y, side: 0 });
     }
+    // D-65a: the faces are seen from inside the room
+    const inside = { posX: room.x + room.width / 2, posY: room.y + room.height / 2 };
     const windows = variants
-      .map((cell) => ({ ...cell, variant: getWallVariant(cell.x, cell.y, cell.side) }))
+      .map((cell) => ({ ...cell, variant: getWallVariant(cell.x, cell.y, cell.side, inside) }))
       .filter((cell) => cell.variant !== 0);
     assert.ok(windows.length > 0 && windows.length <= 2);
     assert.equal(new Set(windows.map(({ x, y }) => x === room.x - 1 || x === room.x + room.width ? "vertical" : "horizontal")).size, 1);
@@ -491,7 +559,7 @@ test("D-45c rooms get at most two separated windows on one deterministic facade"
       assert.equal(Math.abs(windows[0].x - windows[1].x) + Math.abs(windows[0].y - windows[1].y), 2);
     }
     assert.deepEqual(
-      windows.map(({ x, y, side }) => getWallVariant(x, y, side)),
+      windows.map(({ x, y, side }) => getWallVariant(x, y, side, inside)),
       windows.map(({ variant }) => variant),
     );
   } finally {
@@ -513,8 +581,9 @@ test("D-45c corridor and non-room walls stay plaster", () => {
   try {
     const room = { x: 3, y: 3, width: 6, height: 6 };
     getGlobal(`roomsByChunk.set(getChunkKey(0, 0), [${JSON.stringify(room)}])`);
-    assert.equal(getWallVariant(12, 8, 0), 0);
-    assert.equal(getWallVariant(8, 12, 1), 0);
+    const inside = { posX: 6, posY: 6 };
+    assert.equal(getWallVariant(12, 8, 0, inside), 0);
+    assert.equal(getWallVariant(8, 12, 1, inside), 0);
   } finally {
     restore();
   }
@@ -541,7 +610,8 @@ test("D-45c room window placement is deterministic across negative chunk coordin
     assert.ok(windows.length > 0 && windows.length <= 2);
     for (const window of windows) {
       assert.ok(window.x < 0 && window.y < 0);
-      assert.ok(getWallVariant(window.x, window.y, window.x === room.x - 1 || window.x === room.x + room.width ? 0 : 1) > 0);
+      assert.ok(getWallVariant(window.x, window.y, window.x === room.x - 1 || window.x === room.x + room.width ? 0 : 1,
+        { posX: room.x + room.width / 2, posY: room.y + room.height / 2 }) > 0);
     }
   } finally {
     restore();
@@ -573,7 +643,8 @@ test("D-47 room props are deterministic, archetype-specific and separate from wi
       assert.equal(props.length, 1);
       assert.equal(props[0].variant, index + 3);
       assert.ok(getWallVariant(props[0].x, props[0].y,
-        props[0].x === room.x - 1 || props[0].x === room.x + room.width ? 0 : 1) > 2);
+        props[0].x === room.x - 1 || props[0].x === room.x + room.width ? 0 : 1,
+        { posX: room.x + room.width / 2, posY: room.y + room.height / 2 }) > 2);
       for (const window of getRoomWindowCells(room)) {
         assert.notDeepEqual({ x: props[0].x, y: props[0].y }, window);
         assert.notEqual(getRoomFacadeForWall(room, props[0].x, props[0].y),
@@ -609,6 +680,35 @@ test("D-60b medical kit floats smoothly without reaching the floor", () => {
   assert.ok(Math.abs(height(0.5) - 0.22) < 1e-9);
   assert.ok(Math.abs(height(1.5) - 0.10) < 1e-9);
   assert.ok(Math.abs(height(2) - height(0)) < 1e-9);
+});
+
+// D-65c: one fill() per kit part, and nothing nearer than the pickup reach
+test("D-65c medical kits paint three fills and hide within the pickup reach", () => {
+  const world = loadScripts();
+  world("getCell = function () { return 0; }");
+  world("medicalKitsByChunk.set(getChunkKey(0, 0), { x: 8, y: 8.5, consumed: false })");
+  const draw = world("drawMedicalKits");
+  function makeGraphics() {
+    return {
+      rects: 0,
+      fills: [],
+      clear() {},
+      rect() { this.rects += 1; return this; },
+      fill(style) { this.fills.push(style); return this; },
+    };
+  }
+  const camera = { posX: 6, posY: 8.5, dirX: 1, dirY: 0, planeX: 0, planeY: 0.66, pitch: 0, posZ: 0 };
+
+  const far = makeGraphics();
+  draw(far, camera);
+  assert.equal(far.fills.length, 3);
+  assert.deepEqual(JSON.parse(JSON.stringify(far.fills[0])), { color: 0x78e8a0, alpha: 0.2 });
+  assert.ok(far.rects > 3);
+
+  const near = makeGraphics();
+  draw(near, { ...camera, posX: 8 - world("medicalKitPickupRadius") + 0.1 });
+  assert.equal(near.rects, 0);
+  assert.equal(near.fills.length, 0);
 });
 
 test("D-62 destination signs use words without arrows", () => {
@@ -647,6 +747,7 @@ test("D-62 signs sit beside real exits and name only the cached reachable room",
       assert.deepEqual(signs, Array.from(signsFor(room)));
       const props = Array.from(propsFor(room));
       const windows = Array.from(windowsFor(room));
+      const inside = { posX: room.x + room.width / 2, posY: room.y + room.height / 2 };
       for (const sign of signs) {
         const exit = exits.find((candidate) =>
           candidate.x === sign.exit.x && candidate.y === sign.exit.y);
@@ -654,14 +755,14 @@ test("D-62 signs sit beside real exits and name only the cached reachable room",
         assert.equal(Math.abs(sign.x - exit.x) + Math.abs(sign.y - exit.y), 1);
         assert.equal(getCell(sign.x, sign.y), 1);
         assert.equal(getRoomFacadeForWall(room, sign.x, sign.y), exit.direction);
-        assert.equal(wallArchetypeFor(sign.x, sign.y, exit.direction < 2 ? 1 : 0), room.archetype);
+        assert.equal(wallArchetypeFor(sign.x, sign.y, exit.direction < 2 ? 1 : 0, inside), room.archetype);
         assert.ok([...props, ...windows].every((item) => item.x !== sign.x || item.y !== sign.y));
         const expectedVariant = exit.destination
           ? 35 + destinationIndexes[exit.destination.archetype] * 4 + exit.direction
           : 51 + exit.direction;
         assert.equal(sign.variant, expectedVariant);
         assert.equal(variantFor(sign.x, sign.y,
-          sign.x === room.x - 1 || sign.x === room.x + room.width ? 0 : 1), expectedVariant);
+          sign.x === room.x - 1 || sign.x === room.x + room.width ? 0 : 1, inside), expectedVariant);
         if (exit.destination) verifiedDestinations += 1;
       }
     }
