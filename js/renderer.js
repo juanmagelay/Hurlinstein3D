@@ -286,50 +286,41 @@ const roomVisualStyles = {
 };
 const roomArchetypeNamesById = ["corridor", "classroom", "laboratory", "office", "infirmary"];
 
-function createWallTextureCanvas(variant = 0, archetype = "corridor") {
+// D-66a: the wall texture variants. Windows, props and signs only show on a
+// face that looks into a room (D-65a), so a corridor prepares the plaster
+// alone and each room archetype prepares the plaster, the two windows, its
+// own prop and the five signs: 37 canvases in all.
+const wallVariantPlaster = 0;
+const wallVariantLouverWindow = 1;
+const wallVariantGlassWindow = 2;
+const roomPropVariants = { classroom: 3, laboratory: 4, office: 5, infirmary: 6 };
+// 7 to 10 say HACIA and AULA, LAB, OFICINA or ENFERMERIA; 11 says SALIDA
+const firstDestinationSignVariant = 7;
+const exitSignVariant = 11;
+
+function createWallTextureCanvas(variant = wallVariantPlaster, archetype = "corridor") {
   const canvas = document.createElement("canvas");
   canvas.width = wallTextureSize;
   canvas.height = wallTextureSize;
   const context = canvas.getContext("2d");
 
   drawPlasterWall(context, archetype);
-  if (variant === 1) {
+  if (variant === wallVariantLouverWindow) {
     drawLouverWindow(context, archetype);
-  } else if (variant === 2) {
+  } else if (variant === wallVariantGlassWindow) {
     drawGlassWindow(context, archetype);
-  } else if (variant === 3) {
+  } else if (variant === roomPropVariants.classroom) {
     drawClassroomProp(context);
-  } else if (variant === 4) {
+  } else if (variant === roomPropVariants.laboratory) {
     drawLaboratoryProp(context);
-  } else if (variant === 5) {
+  } else if (variant === roomPropVariants.office) {
     drawOfficeProp(context);
-  } else if (variant >= 6 && variant <= 17) {
-    const signIndex = variant - 6;
-    drawRoomSign(
-      context,
-      roomSignArchetypeLabels[Math.floor(signIndex / 4)],
-      roomSignDirectionLabels[signIndex % 4],
-    );
-  } else if (variant >= 18 && variant <= 29) {
-    const signIndex = variant - 18;
-    drawMirroredRoomSign(
-      context,
-      roomSignArchetypeLabels[Math.floor(signIndex / 4)],
-      roomSignDirectionLabels[signIndex % 4],
-    );
-  } else if (variant === 30) {
+  } else if (variant === roomPropVariants.infirmary) {
     drawLandmarkProp(context);
-  } else if (variant >= 31 && variant <= 34) {
-    drawMirroredRoomSign(context, "ENFERMERIA", roomSignDirectionLabels[variant - 31]);
-  } else if (variant >= 35 && variant <= 50) {
-    const signIndex = variant - 35;
-    drawMirroredDestinationSign(
-      context,
-      roomDestinationLabels[Math.floor(signIndex / 4)],
-      roomSignDirectionLabels[signIndex % 4],
-    );
-  } else if (variant >= 51 && variant <= 54) {
-    drawMirroredDestinationSign(context, null, roomSignDirectionLabels[variant - 51]);
+  } else if (variant >= firstDestinationSignVariant && variant < exitSignVariant) {
+    drawMirroredDestinationSign(context, roomDestinationLabels[variant - firstDestinationSignVariant]);
+  } else if (variant === exitSignVariant) {
+    drawMirroredDestinationSign(context, null);
   }
 
   return canvas;
@@ -399,43 +390,13 @@ function drawOfficeProp(context) {
   context.fillRect(14, 40, 36, 2);
 }
 
-// D-48: direction names follow the wall's position relative to the room.
-const roomSignArchetypeLabels = ["AULA", "LAB", "OFICINA"];
-const roomSignDirectionLabels = ["NORTE", "SUR", "OESTE", "ESTE"];
+// D-62: the room names on the exit signs, by destination archetype
 const roomDestinationLabels = ["AULA", "LAB", "OFICINA", "ENFERMERIA"];
-const roomSignArchetypeIndexes = { classroom: 0, laboratory: 1, office: 2 };
 const roomDestinationIndexes = { classroom: 0, laboratory: 1, office: 2, infirmary: 3 };
 
-function drawRoomSign(context, label, direction) {
-  context.fillStyle = "#182b2a";
-  context.fillRect(6, 8, 52, 39);
-  context.fillStyle = "#e0e3d4";
-  context.fillRect(8, 10, 48, 35);
-  context.fillStyle = "#344f49";
-  context.fillRect(10, 12, 44, 31);
-  context.fillStyle = "#d5decd";
-  context.fillRect(12, 14, 40, 11);
-  context.fillStyle = "#172522";
-  context.font = "bold 9px monospace";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(label, 32, 19, 38);
-  context.fillStyle = "#fff2c7";
-  context.font = "bold 8px monospace";
-  context.fillText(direction, 32, 35);
-}
-
-// D-48: the wall texture X mapping flips room-facing signs, so pre-flip their canvas.
-function drawMirroredRoomSign(context, label, direction) {
-  context.save();
-  context.translate(wallTextureSize, 0);
-  context.scale(-1, 1);
-  drawRoomSign(context, label, direction);
-  context.restore();
-}
-
-// D-62: destination signs show the exit direction and only a verified room.
-function drawDestinationSign(context, destination, direction) {
+// D-62: an exit sign names the first room its exit reaches, or says SALIDA
+// when no single room was verified. It has no arrow and no direction word.
+function drawDestinationSign(context, destination) {
   context.fillStyle = "#182b2a";
   context.fillRect(6, 8, 52, 39);
   context.fillStyle = "#e0e3d4";
@@ -452,11 +413,12 @@ function drawDestinationSign(context, destination, direction) {
   if (destination) context.fillText(destination, 32, 35, 40);
 }
 
-function drawMirroredDestinationSign(context, destination, direction) {
+// D-48: the wall texture X mapping flips room-facing signs, so pre-flip their canvas.
+function drawMirroredDestinationSign(context, destination) {
   context.save();
   context.translate(wallTextureSize, 0);
   context.scale(-1, 1);
-  drawDestinationSign(context, destination, direction);
+  drawDestinationSign(context, destination);
   context.restore();
 }
 
@@ -742,69 +704,90 @@ function getStainTexelIndex(shape, u, v) {
 
 // D-28c / D-28d / D-45b / D-45d: the color of one floor or ceiling sample.
 // Floor tiles and suspended ceiling panels use separate grids and materials.
+// D-66d: each surface has its own small function, so the hot loop of the
+// floor casting stays short enough for the browser to optimize.
 function getFloorTextureColor(worldX, worldY, isCeiling, rowDistance, lights, roomArchetypeId = 0) {
-  let value;
-  let fixture = null;
-  let lightFactor = ambientLight;
   if (isCeiling) {
-    value = getCeilingPanelValue(worldX, worldY);
-    fixture = getCeilingFixture(worldX, worldY, lights);
-    if (fixture) {
-      value = fixture.value;
-    }
-  } else {
-    const scaledX = worldX * floorTilesPerCell;
-    const scaledY = worldY * floorTilesPerCell;
-    const tileX = Math.floor(scaledX);
-    const tileY = Math.floor(scaledY);
-    const tileU = scaledX - tileX;
-    const tileV = scaledY - tileY;
-    const isJoint = tileU < floorJointWidth || tileV < floorJointWidth;
-    if (isJoint) {
-      value = floorJointValue;
-    } else {
-      const tileHash = getCellHash(tileX, tileY);
-      const grainX = (Math.floor(tileU * floorGrainSize) + (tileHash % floorGrainSize)) % floorGrainSize;
-      const grainY = (Math.floor(tileV * floorGrainSize) + ((tileHash >>> 3) % floorGrainSize)) % floorGrainSize;
-      const grain = floorGrainPattern[grainY * floorGrainSize + grainX];
-      const variation = (tileHash % (floorTileVariation * 2 + 1)) - floorTileVariation;
-      value = floorTileValue + variation + grain;
-    }
+    return getCeilingSampleColor(worldX, worldY, rowDistance, lights);
   }
+  return getFloorSampleColor(worldX, worldY, rowDistance, lights, roomArchetypeId);
+}
+
+// D-63 / D-66d: the floor tint and the room light color of every archetype,
+// listed by archetype id once, so a floor sample reads them by index. The
+// tint already includes the faint green of the floor tiles (0.94, 1, 0.9).
+const floorTintsById = roomArchetypeNamesById.map((name) => {
+  const tint = roomVisualStyles[name].floorTint;
+  return [0.94 * tint[0], tint[1], 0.9 * tint[2]];
+});
+const roomLightRgbById = roomArchetypeNamesById.map((name) => {
+  const color = roomVisualStyles[name].lightColor;
+  return [(color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff];
+});
+
+// D-45b / D-63: a floor tile, shaded by the room lights (D-28d) or the
+// distance bands, tinted by its room and, under a light, a little toward the
+// color of that room's lamp (the same mix as applyRoomLightTint)
+function getFloorSampleColor(worldX, worldY, rowDistance, lights, roomArchetypeId) {
+  let value = getFloorTileValue(worldX, worldY);
+  let lightAmount = 0;
   if (useLighting) {
-    lightFactor = getFloorLight(worldX, worldY, lights);
+    const lightFactor = getFloorLight(worldX, worldY, lights);
     value = Math.floor(value * lightFactor);
+    lightAmount = getRoomLightTintStrength(lightFactor);
   } else {
     value = Math.floor(value * getDistanceBrightness(rowDistance));
   }
+  const tint = floorTintsById[roomArchetypeId];
+  let red = value * tint[0];
+  let green = value * tint[1];
+  let blue = value * tint[2];
+  if (lightAmount > 0) {
+    const light = roomLightRgbById[roomArchetypeId];
+    red = red * (1 - lightAmount) + light[0] * lightAmount;
+    green = green * (1 - lightAmount) + light[1] * lightAmount;
+    blue = blue * (1 - lightAmount) + light[2] * lightAmount;
+  }
+  return (toColorByte(red) << 16) | (toColorByte(green) << 8) | toColorByte(blue);
+}
 
+// D-45b: two tiles per cell with a joint on two edges, a per-tile variation
+// and a fine grain, all read from the hash of the tile
+function getFloorTileValue(worldX, worldY) {
+  const scaledX = worldX * floorTilesPerCell;
+  const scaledY = worldY * floorTilesPerCell;
+  const tileX = Math.floor(scaledX);
+  const tileY = Math.floor(scaledY);
+  const tileU = scaledX - tileX;
+  const tileV = scaledY - tileY;
+  if (tileU < floorJointWidth || tileV < floorJointWidth) {
+    return floorJointValue;
+  }
+  const tileHash = getCellHash(tileX, tileY);
+  const grainX = (Math.floor(tileU * floorGrainSize) + (tileHash % floorGrainSize)) % floorGrainSize;
+  const grainY = (Math.floor(tileV * floorGrainSize) + ((tileHash >>> 3) % floorGrainSize)) % floorGrainSize;
+  const grain = floorGrainPattern[grainY * floorGrainSize + grainX];
+  const variation = (tileHash % (floorTileVariation * 2 + 1)) - floorTileVariation;
+  return floorTileValue + variation + grain;
+}
+
+// D-45d: a ceiling panel, or a fluorescent fixture with its glow, shaded like
+// the floor and with a cold tint
+function getCeilingSampleColor(worldX, worldY, rowDistance, lights) {
+  let value = getCeilingPanelValue(worldX, worldY);
+  const fixture = getCeilingFixture(worldX, worldY, lights);
+  if (fixture) {
+    value = fixture.value;
+  }
+  if (useLighting) {
+    value = Math.floor(value * getFloorLight(worldX, worldY, lights));
+  } else {
+    value = Math.floor(value * getDistanceBrightness(rowDistance));
+  }
   if (fixture) {
     value += fixture.glow;
   }
-
-  // D-63: floor tiles keep their shared grid but take a restrained zone tint.
-  const archetype = roomArchetypeNamesById[roomArchetypeId] || "corridor";
-  const style = roomVisualStyles[archetype] || roomVisualStyles.corridor;
-  let red;
-  let green;
-  let blue;
-  if (isCeiling) {
-    red = value * 0.92;
-    green = value;
-    blue = value * 1.02;
-  } else {
-    red = value * 0.94;
-    green = value;
-    blue = value * 0.9;
-    red *= style.floorTint[0];
-    green *= style.floorTint[1];
-    blue *= style.floorTint[2];
-  }
-  let color = (toColorByte(red) << 16) | (toColorByte(green) << 8) | toColorByte(blue);
-  if (!isCeiling && useLighting) {
-    color = applyRoomLightTint(color, archetype, lightFactor);
-  }
-  return color;
+  return (toColorByte(value * 0.92) << 16) | (toColorByte(value) << 8) | toColorByte(value * 1.02);
 }
 
 // D-45d: one panel is 1 by 0.5 world cells, distinct from the floor's
@@ -1025,7 +1008,7 @@ function getWallVariant(mapX, mapY, side, camera) {
   const window = decorations.windows.find((candidate) =>
     candidate.x === mapX && candidate.y === mapY);
   if (window) {
-    return getCellHash(window.x, window.y) % 3 === 0 ? 1 : 2;
+    return getCellHash(window.x, window.y) % 3 === 0 ? wallVariantLouverWindow : wallVariantGlassWindow;
   }
 
   const prop = decorations.props.find((candidate) =>
@@ -1078,8 +1061,7 @@ function getRoomWallDecorations(room) {
 
 // D-47: choose one deterministic wall detail, on a facade separate from windows.
 function getRoomPropCells(room, windows = getRoomWindowCells(room)) {
-  const propVariants = { classroom: 3, laboratory: 4, office: 5 };
-  const variant = room.landmark ? 30 : propVariants[room.archetype];
+  const variant = roomPropVariants[room.archetype];
   if (!variant) {
     return [];
   }
@@ -1137,8 +1119,8 @@ function getRoomSignCells(
       ? roomDestinationIndexes[exit.destination.archetype]
       : undefined;
     const variant = destinationIndex === undefined
-      ? 51 + exit.direction
-      : 35 + destinationIndex * 4 + exit.direction;
+      ? exitSignVariant
+      : firstDestinationSignVariant + destinationIndex;
     selected.push({ ...candidate, variant, exit: { x: exit.x, y: exit.y } });
   }
   return selected;
@@ -1202,39 +1184,49 @@ function initWallTextures() {
     return;
   }
   wallTextureColumns = Object.create(null);
-  const roomPropVariants = { classroom: 3, laboratory: 4, office: 5, infirmary: 30 };
-  for (const archetype of Object.keys(roomVisualStyles)) {
-    const textures = [];
-    const variants = [0, 1, 2];
-    if (roomPropVariants[archetype]) {
-      variants.push(roomPropVariants[archetype]);
-    }
-    for (let variant = 35; variant <= 54; variant += 1) {
+  wallTextureColumns.corridor = createWallTextureSet("corridor", [wallVariantPlaster]);
+  for (const archetype of Object.keys(roomPropVariants)) {
+    const variants = [
+      wallVariantPlaster,
+      wallVariantLouverWindow,
+      wallVariantGlassWindow,
+      roomPropVariants[archetype],
+    ];
+    for (let variant = firstDestinationSignVariant; variant <= exitSignVariant; variant += 1) {
       variants.push(variant);
     }
-    for (const variant of variants) {
-      textures[variant] = sliceTextureColumns(
-        createWallTextureCanvas(variant, archetype),
-        wallTextureSize,
-        wallTextureSize,
-      );
-    }
-    wallTextureColumns[archetype] = textures;
+    wallTextureColumns[archetype] = createWallTextureSet(archetype, variants);
   }
+}
+
+// D-66a: the column textures of one archetype, indexed by variant
+function createWallTextureSet(archetype, variants) {
+  const textures = [];
+  for (const variant of variants) {
+    textures[variant] = sliceTextureColumns(
+      createWallTextureCanvas(variant, archetype),
+      wallTextureSize,
+      wallTextureSize,
+    );
+  }
+  return textures;
 }
 
 // D-09 / D-21b: cuts an image or canvas into 1 px wide textures, one per
 // column, so a strip sprite shows one column. Nearest keeps the pixels sharp.
+// D-66e: every column is a 1 px frame of one shared texture source, so the
+// GPU uploads one texture per image instead of one per column (37 wall
+// images would be 2368 textures), and strips cut from the same image batch
+// together.
 function sliceTextureColumns(source, width, height) {
+  const textureSource = PIXI.Texture.from(source).source;
+  textureSource.scaleMode = "nearest";
   const columns = [];
   for (let x = 0; x < width; x++) {
-    const column = document.createElement("canvas");
-    column.width = 1;
-    column.height = height;
-    column.getContext("2d").drawImage(source, x, 0, 1, height, 0, 0, 1, height);
-    const texture = PIXI.Texture.from(column);
-    texture.source.scaleMode = "nearest";
-    columns.push(texture);
+    columns.push(new PIXI.Texture({
+      source: textureSource,
+      frame: new PIXI.Rectangle(x, 0, 1, height),
+    }));
   }
   return columns;
 }

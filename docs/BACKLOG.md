@@ -4,7 +4,7 @@ Source of truth: `docs/TDD.md` (TDD v1.2, updated on 2026-11-28). Work follows t
 
 Branches: every story is committed on `develop`, and once validated `develop` is merged into `main` (fast forward). `main` never gets direct commits. Details in `CLAUDE.md` section 10.3.
 
-Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d. The review of D-45a to D-64 on 2026-11-30 adds D-65a to D-65d, with the freeze fix first.
+Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d. The review of D-45a to D-64 on 2026-11-30 adds D-65a to D-65d, with the freeze fix first. The same day the team asked for D-66a to D-66f: the cleanups of that review, a healing sound and a slower start since D-45b.
 
 | ID | Story | Priority | TDD phase | Depends on | Status |
 |---|---|---|---|---|---|
@@ -196,6 +196,12 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-65b | Drop a step aside that cannot move, so the chase resumes | P1 | 4 | D-58 | done |
 | D-65c | Hide a medical kit within its pickup reach and paint it with one fill per color | P2 | 4 | D-60b | done |
 | D-65d | Docs after the review of D-45a to D-64: duplicated TDD paragraph, infirmaries in TDD 4.2 and the README, status line | P2 | 4 | D-64 | done |
+| D-66a | Remove the unused sign code and prepare only the wall textures each archetype can show | P1 | 4 | D-65a | done |
+| D-66b | Scale the boss phases with its maximum health | P2 | 4 | D-59a | done |
+| D-66c | Play a healing cue when a healing kit heals | P2 | 4 | D-60b, D-41d | done |
+| D-66d | Bring the floor casting back near its cost before D-45b | P1 | 4 | D-45b, D-63 | done |
+| D-66e | One texture source per image for the wall and enemy columns | P0 | 4 | D-09, D-21b | done |
+| D-66f | Restore the commit rule of `CLAUDE.md` and sync the docs | P2 | 4 | D-66a, D-66b, D-66c, D-66e | done |
 
 ## Backlog review (2026-11-20)
 
@@ -3045,13 +3051,88 @@ Files: `docs/TDD.md`, `README.md`, `CLAUDE.md`, `docs/BACKLOG.md`.
 
 Decisions:
 - A few new TDD sentences set a fact against what it is not ("oír no es ver", "no negro puro"); they were reworded to state the fact directly, as the team asked for the rest of the TDD.
-- The `CLAUDE.md` git rule that Alejo changed (the agent may now commit) is left for Juanma to confirm.
+- The `CLAUDE.md` git rule that Alejo changed (the agent may now commit) was left for Juanma to confirm; he restored it in D-66f.
 
-Cleanups found in the review, not done (pending the team):
-- The sign variants 6 to 34 (`drawRoomSign`, `drawMirroredRoomSign`, `roomSignArchetypeLabels`, `roomSignArchetypeIndexes`) are never prepared or returned since D-62 and can be removed.
-- `drawDestinationSign` ignores its direction, so the four direction variants of each destination are the same image: 120 wall canvases are prepared where 45 would do.
-- The boss phase thresholds (above 3, 3 and 2, 1) are absolute, so a boss given more hit points from the admin panel spends the extra hits in the full phase.
-- `getNavigationWaypoint` keys its visited cells with `getChunkKey`; it works, since Cantor is unique for any pair, but the name reads as a chunk.
+Cleanups found in the review:
+- The sign variants 6 to 34 (`drawRoomSign`, `drawMirroredRoomSign`, `roomSignArchetypeLabels`, `roomSignArchetypeIndexes`) are never prepared or returned since D-62. Removed in D-66a.
+- `drawDestinationSign` ignores its direction, so the four direction variants of each destination are the same image. D-66a prepares 37 wall canvases instead of 120.
+- The boss phase thresholds (above 3, 3 and 2, 1) are absolute, so a boss given more hit points from the admin panel spends the extra hits in the full phase. Fixed in D-66b.
+- `getNavigationWaypoint` keys its visited cells with `getChunkKey`; it works, since Cantor is unique for any pair, but the name reads as a chunk. Still open.
+
+## D-66a: Prepare only the wall textures each archetype can show
+
+Acceptance criteria:
+- The room sign code that no wall uses since D-62 is gone.
+- A corridor prepares the plaster alone; each room archetype prepares the plaster, the two windows, its prop and the five exit signs.
+- Every wall face still finds its texture (the D-65a regression test).
+
+Files: `js/renderer.js`, `tests/renderer.test.js`.
+
+Decisions:
+- The variants get names and new numbers: 0 plaster, 1 and 2 the windows, 3 to 6 the props (classroom, laboratory, office, infirmary), 7 to 10 the HACIA signs (AULA, LAB, OFICINA, ENFERMERIA) and 11 SALIDA. The exit direction still picks where a sign goes; it never changed the image.
+- A corridor face never shows a window, prop or sign since D-65a, so the corridor set holds variant 0 only. 37 canvases instead of 120.
+- The infirmary prop takes its variant from the archetype, like the other props; the landmark flag no longer picks it.
+- The D-48 test of the dead plaque becomes a test of the facade numbering, which the exit signs still use.
+
+## D-66b: Scale the boss phases with its maximum health
+
+Acceptance criteria:
+- With the default 5 hit points the phases stay as in D-59a: full at 5 and 4, wounded at 3 and 2, desperate at 1.
+- With more hit points from the admin panel the milestones grow in proportion, and the roar still marks each change.
+
+Files: `js/enemies.js`, `tests/boss.test.js`.
+
+Decisions:
+- Full above three fifths of the maximum, wounded above one fifth, desperate below. The comparison multiplies both sides by 5 to stay in whole numbers.
+- The maximum is the boss hit points of the admin panel, `gameSettings.bossHealth`, which already sets a live boss to that value when it changes (D-19c). The phase stays derived, never stored, as D-59a decided.
+- With very few hit points a phase can be skipped: a boss with 4 points goes from full to wounded and dies before the desperate phase.
+
+## D-66c: Play a healing cue when a healing kit heals
+
+Acceptance criteria:
+- Picking up a healing kit plays one short healing sound, in the frame it heals; a kit left at full health plays nothing.
+- The sound is CC0, related to the game, processed, embedded and credited like the other sounds (TDD 2.3.7 and 6.2).
+
+Files: `assets/sounds/healKit.m4a`, `assets/sounds/LICENSE.md`, `js/sound-sheet.js`, `js/audio.js`, `js/world.js`, `tests/arena-sounds.test.js`, `index.html`, `README.md`.
+
+Decisions:
+- `health_restore.wav` from "Magic Words + Healing Sound Effect" by Spring Spring on OpenGameArt, CC0: a short harp swell, the usual restore cue of a health pickup. Juanma asked to choose it without a validation stop.
+- Processed with the steps of `assets/sounds/LICENSE.md`: mono, 44,100 Hz, trimmed to 1.6 s with the last 0.6 s fading out, RMS 0.2 capped at a peak of 0.89, AAC at 96 kbps. Mix level 0.6, under the shot and the hits.
+- `collectMedicalKit` plays it, the same way `tryFire` plays the shot and `damageEnemy` the hit.
+
+## D-66d: Bring the floor casting back near its cost before D-45b
+
+Acceptance criteria:
+- The floor and the ceiling look the same as after D-63.
+- The floor casting costs less per frame than after D-64.
+
+Files: `js/renderer.js`.
+
+Decisions:
+- Measured in headless Chrome, in the game, seed 2, same view: 6.3 ms per frame before D-45b, 11.2 ms after D-64, 9.0 ms after this story. The rest is the cost of the tile grain, the ceiling panels and the room tints.
+- `getFloorTextureColor` now splits into `getFloorSampleColor` and `getCeilingSampleColor`, small enough for the browser to optimize. The floor tint and the room light color are read by archetype id from two tables built once, and the light tint is mixed before the color is packed, so the floor no longer unpacks and repacks each sample. The packed color can differ by one or two levels out of 255 from the D-63 result: a screenshot of the same view matches the D-64 one in 69% of its pixels, and the floor differs by at most 2 levels.
+- The floor casting loop keeps calling `getFloorTextureColor`, because the D-28c tests replace it to watch every sample.
+
+## D-66e: One texture source per image for the wall and enemy columns
+
+Acceptance criteria:
+- Opening `index.html` and starting a game take no longer than before D-45b.
+- The walls, signs and enemies look exactly the same.
+
+Files: `js/renderer.js`, `tests/renderer.test.js`.
+
+Decisions:
+- The slow start came from `sliceTextureColumns`: it copied every 1 px column into its own canvas, so each column was a separate GPU texture. D-63 grew the wall set to 120 images, 7,680 textures, and the first frame waited on them: the shader link call alone waited 780 ms, against 65 ms before D-45b.
+- Each column is now a 1 px frame of one shared texture source per image (`new PIXI.Texture({ source, frame })`, Pixi v8). Measured in headless Chrome: preparing the wall textures takes 3 to 5 ms instead of 280 ms, and neither opening `index.html` nor Start game has a task over 50 ms.
+- A screenshot of the same view (walls, signs, a window and an enemy) is identical pixel by pixel before and after the change.
+
+## D-66f: Restore the commit rule and sync the docs
+
+Acceptance criteria:
+- `CLAUDE.md` section 10.3 again forbids the agent to commit, as before D-45a.
+- TDD 2.3.2, 2.3.7 and 6.5, the README and the status line of `CLAUDE.md` describe D-66a to D-66e.
+
+Files: `CLAUDE.md`, `docs/TDD.md`, `README.md`, `docs/BACKLOG.md`.
 
 ## Desirables
 

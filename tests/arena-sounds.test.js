@@ -48,6 +48,21 @@ function addEnemy(world, x, y, overrides = {}) {
   return enemy;
 }
 
+// D-66c: the healing cue plays once, only when the kit actually heals
+test("D-66c picking up a healing kit plays the healing cue once", () => {
+  const { world, names } = makeSoundWorld();
+  world("getChunkCells")(0, 0);
+  world("medicalKitsByChunk").set(world("getChunkKey")(0, 0), { x: 8, y: 8, consumed: false });
+  const collect = world("collectMedicalKit");
+  const player = { posX: 8, posY: 8, health: 10, maxHealth: 10 };
+  assert.equal(collect(player), false);
+  assert.deepEqual(names(), []);
+  player.health = 4;
+  assert.equal(collect(player), true);
+  assert.equal(collect(player), false);
+  assert.deepEqual(names(), ["healKit"]);
+});
+
 test("a shot plays the blast once", () => {
   const { world, names } = makeSoundWorld();
   assert.equal(world("tryFire")(createShooter()), true);

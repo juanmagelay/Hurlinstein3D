@@ -279,14 +279,18 @@ function updateChase(enemy, player, deltaTime) {
 // cells per second, so even a desperate boss can be outrun, barely.
 const bossPhaseChaseSpeeds = [2, 2.5, 3];
 
-// D-59: the boss phase for its current health: full above 3, wounded at 3
-// and 2, desperate at 1. Team decision. The phase is derived, never stored,
-// so a respawned boss keeps it and a fresh one starts full.
-function getBossPhase(health) {
-  if (health > 3) {
+// D-59: the boss phase for its current health. The phase is derived, never
+// stored, so a respawned boss keeps it and a fresh one starts full.
+// D-66b: the milestones are shares of the boss hit points of the admin panel
+// (D-19c): full above three fifths, wounded above one fifth, desperate below.
+// With the default 5 that is full at 5 and 4, wounded at 3 and 2, desperate
+// at 1, and a boss given 20 points stays full only down to 13. Multiplying
+// both sides by 5 keeps the comparison in whole numbers.
+function getBossPhase(health, maxHealth = gameSettings.bossHealth) {
+  if (health * 5 > maxHealth * 3) {
     return 0;
   }
-  if (health > 1) {
+  if (health * 5 > maxHealth) {
     return 1;
   }
   return 2;

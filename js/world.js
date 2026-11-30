@@ -188,6 +188,8 @@ function collectMedicalKit(player) {
   }
   player.health = Math.min(player.maxHealth, player.health + player.maxHealth * medicalKitHealShare);
   kit.consumed = true;
+  // D-66c: the pickup plays its healing cue, once, in the frame it heals
+  playSound("healKit");
   return true;
 }
 

@@ -151,6 +151,49 @@ test("D-59 the boss phase follows the health milestones", () => {
   assert.equal(getBossPhase(1), 2);
 });
 
+// D-66b: the milestones scale with the boss hit points of the admin panel
+test("D-66b the boss phases are shares of its maximum health", () => {
+  const world = loadScripts();
+  const getBossPhase = world("getBossPhase");
+  const phasesFor = (maxHealth) =>
+    Array.from({ length: maxHealth }, (_, index) => getBossPhase(maxHealth - index, maxHealth));
+  assert.deepEqual(phasesFor(5), [0, 0, 1, 1, 2]);
+  assert.deepEqual(phasesFor(10), [0, 0, 0, 0, 1, 1, 1, 1, 2, 2]);
+  const twenty = phasesFor(20);
+  assert.equal(twenty.filter((phase) => phase === 0).length, 8);
+  assert.equal(twenty.filter((phase) => phase === 1).length, 8);
+  assert.equal(twenty.filter((phase) => phase === 2).length, 4);
+
+  // Without a maximum, the phase reads the live admin setting
+  world("gameSettings.bossHealth = 20");
+  assert.equal(getBossPhase(13), 0);
+  assert.equal(getBossPhase(12), 1);
+  assert.equal(getBossPhase(4), 2);
+});
+
+test("D-66b a boss with more hit points roars at the scaled milestones", () => {
+  const world = loadScripts();
+  world("getCell = function () { return 0; }");
+  const roars = [];
+  world("setAudioOutput")({
+    playSound: (name) => { if (name === "bossAppear") roars.push(name); },
+    playMusic: () => {},
+    setVolumes: () => {},
+  });
+  world("gameSettings.bossHealth = 10");
+  const boss = world("spawnBoss")(world("player"));
+  assert.equal(boss.health, 10);
+  roars.length = 0;
+  const player = world("player");
+  const phases = [];
+  while (boss.health > 1) {
+    world("damageEnemy")(boss, player);
+    phases.push(world("getBossPhase")(boss.health));
+  }
+  assert.deepEqual(phases, [0, 0, 0, 1, 1, 1, 1, 2, 2]);
+  assert.equal(roars.length, 2);
+});
+
 test("D-59 the boss chases faster in each phase, always under the player", () => {
   const world = loadScripts();
   const getChaseStep = world("getChaseStep");

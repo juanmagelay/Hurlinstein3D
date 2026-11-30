@@ -498,6 +498,30 @@ test("D-65a every generated room wall face finds a prepared texture", () => {
   assert.deepEqual(JSON.parse(missing), []);
 });
 
+// D-66e: a stand-in for the Pixi texture API records what the slicer builds
+test("D-66e texture columns are 1 px frames of one shared source per image", () => {
+  const world = loadScripts();
+  world(`globalThis.PIXI = {
+    Texture: class {
+      constructor(options) { this.source = options.source; this.frame = options.frame; }
+      static from(image) { return { source: { image, scaleMode: "linear" } }; }
+    },
+    Rectangle: class {
+      constructor(x, y, width, height) { Object.assign(this, { x, y, width, height }); }
+    },
+  }`);
+  const image = { name: "wall" };
+  const columns = world("sliceTextureColumns")(image, 4, 64);
+  assert.equal(columns.length, 4);
+  const source = columns[0].source;
+  assert.equal(source.image, image);
+  assert.equal(source.scaleMode, "nearest");
+  columns.forEach((column, x) => {
+    assert.equal(column.source, source);
+    assert.deepEqual({ ...column.frame }, { x, y: 0, width: 1, height: 64 });
+  });
+});
+
 test("D-63 exit sign textures use their room's wall material", () => {
   const restore = getGlobal(`(function () {
     const oldColumns = wallTextureColumns;
@@ -515,10 +539,18 @@ test("D-63 exit sign textures use their room's wall material", () => {
   try {
     getGlobal("initWallTextures()");
     for (const archetype of ["classroom", "laboratory", "office", "infirmary"]) {
-      assert.equal(getGlobal(`wallTextureColumns.${archetype}[35][0]`), 35);
-      assert.equal(getGlobal(`wallTextureColumns.${archetype}[35][1]`), archetype);
-      assert.equal(getGlobal(`wallTextureColumns.${archetype}[54][0]`), 54);
-      assert.equal(getGlobal(`wallTextureColumns.${archetype}[54][1]`), archetype);
+      assert.equal(getGlobal(`wallTextureColumns.${archetype}[7][0]`), 7);
+      assert.equal(getGlobal(`wallTextureColumns.${archetype}[7][1]`), archetype);
+      assert.equal(getGlobal(`wallTextureColumns.${archetype}[11][0]`), 11);
+      assert.equal(getGlobal(`wallTextureColumns.${archetype}[11][1]`), archetype);
+    }
+    // D-66a: a corridor face only shows plaster, and each room archetype
+    // prepares the plaster, two windows, its prop and five signs
+    assert.deepEqual(Array.from(getGlobal("Object.keys(wallTextureColumns.corridor)")), ["0"]);
+    const props = { classroom: "3", laboratory: "4", office: "5", infirmary: "6" };
+    for (const [archetype, prop] of Object.entries(props)) {
+      assert.deepEqual(Array.from(getGlobal(`Object.keys(wallTextureColumns.${archetype})`)),
+        ["0", "1", "2", prop, "7", "8", "9", "10", "11"]);
     }
   } finally {
     restore();
@@ -668,7 +700,7 @@ test("D-60a infirmaries select their medical wall detail", () => {
     const room = { x: -13, y: -13, width: 8, height: 8, archetype: "infirmary", landmark: true };
     const props = getRoomPropCells(room);
     assert.equal(props.length, 1);
-    assert.equal(props[0].variant, 30);
+    assert.equal(props[0].variant, 6);
   } finally {
     restore();
   }
@@ -718,10 +750,10 @@ test("D-62 destination signs use words without arrows", () => {
     fillRect() {},
     fillText(text) { labels.push(text); },
   };
-  draw(context, "LAB", "NORTE");
+  draw(context, "LAB");
   assert.deepEqual(labels, ["HACIA", "LAB"]);
   labels.length = 0;
-  draw(context, null, "SUR");
+  draw(context, null);
   assert.deepEqual(labels, ["SALIDA"]);
 });
 
@@ -758,8 +790,8 @@ test("D-62 signs sit beside real exits and name only the cached reachable room",
         assert.equal(wallArchetypeFor(sign.x, sign.y, exit.direction < 2 ? 1 : 0, inside), room.archetype);
         assert.ok([...props, ...windows].every((item) => item.x !== sign.x || item.y !== sign.y));
         const expectedVariant = exit.destination
-          ? 35 + destinationIndexes[exit.destination.archetype] * 4 + exit.direction
-          : 51 + exit.direction;
+          ? 7 + destinationIndexes[exit.destination.archetype]
+          : 11;
         assert.equal(sign.variant, expectedVariant);
         assert.equal(variantFor(sign.x, sign.y,
           sign.x === room.x - 1 || sign.x === room.x + room.width ? 0 : 1, inside), expectedVariant);
@@ -910,50 +942,14 @@ test("D-47 procedural room props stay inside the wall and above the accent bands
   }
 });
 
-test("D-48 room plaques identify the direction of each facade", () => {
-  const labels = ["AULA", "LAB", "OFICINA"];
-  const directions = ["NORTE", "SUR", "OESTE", "ESTE"];
-  assert.deepEqual(Array.from(getGlobal("roomSignDirectionLabels")), directions);
+// D-48: the facades are numbered north, south, west and east, and an exit
+// sign sits on the facade of its exit (D-62)
+test("D-48 room facades are numbered north, south, west and east", () => {
   const room = { x: -13, y: -12, width: 6, height: 5 };
-  const walls = [
-    { x: -11, y: -13, direction: "NORTE" },
-    { x: -11, y: -7, direction: "SUR" },
-    { x: -14, y: -10, direction: "OESTE" },
-    { x: -7, y: -10, direction: "ESTE" },
-  ];
-  for (const wall of walls) {
-    assert.equal(directions[getRoomFacadeForWall(room, wall.x, wall.y)], wall.direction);
-  }
-  for (const label of labels) {
-    for (const direction of directions) {
-      const draw = JSON.parse(getGlobal(`
-    (function () {
-      const text = [];
-      const context = {
-        fillStyle: "",
-        font: "",
-        textAlign: "",
-        textBaseline: "",
-        fills: [],
-        fillRect: function (x, y, width, height) {
-          this.fills.push({ color: this.fillStyle, x: x, y: y, width: width, height: height });
-        },
-        fillText: function (value, x, y) {
-          text.push({ value: value, x: x, y: y, color: this.fillStyle, font: this.font });
-        }
-      };
-      drawRoomSign(context, "${label}", "${direction}");
-      return JSON.stringify({ text: text, fills: context.fills });
-    })()
-  `));
-      assert.deepEqual(draw.text.map((entry) => entry.value), [label, direction]);
-      assert.equal(draw.text[0].color, "#172522");
-      assert.equal(draw.text[1].color, "#fff2c7");
-      assert.ok(draw.text[0].font === "bold 9px monospace");
-      assert.ok(draw.text[1].font === "bold 8px monospace");
-      assert.ok(draw.fills.some((fill) => fill.color === "#e0e3d4"));
-    }
-  }
+  assert.equal(getRoomFacadeForWall(room, -11, -13), 0);
+  assert.equal(getRoomFacadeForWall(room, -11, -7), 1);
+  assert.equal(getRoomFacadeForWall(room, -14, -10), 2);
+  assert.equal(getRoomFacadeForWall(room, -7, -10), 3);
 });
 
 test("D-48 sign texture pre-flips the canvas for the raycaster's horizontal texture flip", () => {
@@ -968,7 +964,7 @@ test("D-48 sign texture pre-flips the canvas for the raycaster's horizontal text
         fillRect: function () {},
         fillText: function () {}
       };
-      drawMirroredRoomSign(context, "AULA", "NORTE");
+      drawMirroredDestinationSign(context, "AULA");
       return JSON.stringify(transforms);
     })()
   `));
