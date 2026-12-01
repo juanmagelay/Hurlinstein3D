@@ -4,7 +4,7 @@
 
 Este es el brief permanente del agente de IA (Claude Code) que implementa las historias del backlog. Lo mantiene el equipo y se fue actualizando junto con el TDD. Muestra cómo se trabajó: el documento de diseño técnico como contrato, un backlog de historias con sus criterios de aceptación y decisiones (`docs/BACKLOG.md`), tests automáticos de la lógica pura, validación humana de cada historia en el navegador y git con dos ramas. Las secciones 6, 9 y 11 describen el arranque del proyecto y quedan como registro.
 
-Estado al 30/11/2026: el mínimo (H-01 a H-10) y las deseables D-01 a D-66 están cerrados (D-51, D-56 y D-61 se descartaron).
+Estado al 01/12/2026: el mínimo (H-01 a H-10) y las deseables D-01 a D-67 están cerrados (D-51, D-56 y D-61 se descartaron).
 
 ## 1. Rol
 

@@ -4,7 +4,7 @@ Source of truth: `docs/TDD.md` (TDD v1.2, updated on 2026-11-28). Work follows t
 
 Branches: every story is committed on `develop`, and once validated `develop` is merged into `main` (fast forward). `main` never gets direct commits. Details in `CLAUDE.md` section 10.3.
 
-Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d. The review of D-45a to D-64 on 2026-11-30 adds D-65a to D-65d, with the freeze fix first. The same day the team asked for D-66a to D-66f: the cleanups of that review, a healing sound and a slower start since D-45b.
+Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d. The review of D-45a to D-64 on 2026-11-30 adds D-65a to D-65d, with the freeze fix first. The same day the team asked for D-66a to D-66f: the cleanups of that review, a healing sound and a slower start since D-45b. On 2026-12-01 Juanma asked for phones and tablets: D-67a to D-67d, in order, implemented without a validation stop.
 
 | ID | Story | Priority | TDD phase | Depends on | Status |
 |---|---|---|---|---|---|
@@ -202,6 +202,10 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-66d | Bring the floor casting back near its cost before D-45b | P1 | 4 | D-45b, D-63 | done |
 | D-66e | One texture source per image for the wall and enemy columns | P0 | 4 | D-09, D-21b | done |
 | D-66f | Restore the commit rule of `CLAUDE.md` and sync the docs | P2 | 4 | D-66a, D-66b, D-66c, D-66e | done |
+| D-67a | Touch screens: viewport, touch mode and a frame always in landscape | P1 | 4 | D-16a | done |
+| D-67b | On-screen stick, fire and reload, and a swipe to look | P1 | 4 | D-67a, D-12, D-40b | done |
+| D-67c | Compact screens on short frames and a touch Controls list | P1 | 4 | D-67a, D-37a | done |
+| D-67d | Document the touch controls in the TDD and the README | P2 | 4 | D-67a, D-67b, D-67c | done |
 
 ## Backlog review (2026-11-20)
 
@@ -3133,6 +3137,66 @@ Acceptance criteria:
 - TDD 2.3.2, 2.3.7 and 6.5, the README and the status line of `CLAUDE.md` describe D-66a to D-66e.
 
 Files: `CLAUDE.md`, `docs/TDD.md`, `README.md`, `docs/BACKLOG.md`.
+
+## D-67a: Touch screens: viewport, touch mode and a frame always in landscape
+
+Acceptance criteria:
+- A desktop (MacBook) keeps the view it had: same canvas, mouse hint, admin panel, no touch controls.
+- A phone or a tablet shows the game in landscape held either way, with no message asking to turn the device: held sideways the frame fills the screen; held upright the whole frame turns 90 degrees and the canvas keeps the landscape shape.
+- Checked with Chrome device emulation, upright and sideways: iPhone 16 (393 by 852, also 750 by 340 and 393 by 659 with the Safari bars), Pixel 10 (412 by 915), iPad mini (744 by 1133) and iPad (820 by 1180).
+- Sound still starts on a phone.
+
+Files: `index.html`, `js/touch.js`, `js/main.js`, `js/audio.js`, `tests/touch.test.js`.
+
+Decisions:
+- Touch mode is `(pointer: coarse)`, the main pointer being a finger. It covers phones, tablets and Chrome's device toolbar, and leaves a touch laptop with a trackpad on the desktop view. main.js reads it on every resize and when the media query changes.
+- Upright means a window taller than wide. `getViewLayout` swaps width and height for the turned frame, so `getScreenWidthForWindow` and `getGameFrameSize` (D-16a) are reused untouched: an upright iPhone 16 gets the same 1560 by 720 canvas as one held sideways. A desktop window taller than wide keeps the 4:3 frame with bands.
+- The CSS turns the frame clockwise (`rotate(90deg)` after the centering translate), so the HUD ends up on the side of the phone's top edge after the usual counterclockwise turn of the device.
+- Start game and Play again on a touch screen ask for full screen and lock landscape; it works in Chrome on Android, and every refusal (iPhone Safari, an iframe without `allow="fullscreen"`) is silently ignored, since the turned frame already covers that case.
+- The viewport meta tag lays the page at the device width without zoom; `touch-action: manipulation` and `text-size-adjust: 100%` stop the double tap zoom and the landscape font boost. A desktop ignores all three.
+- The admin panel stays a desktop tool: on a touch screen its top hover band would sit over the view (over the stick when turned), so the band, the peek and the panel are hidden.
+- Browsers only let a touch start audio when the finger lifts (`pointerup`), not on `pointerdown`. `initAudio` now waits for `pointerup` on a touch and keeps `pointerdown` for a mouse, so the menu music starts with the tap on Start game.
+
+## D-67b: On-screen stick, fire and reload, and a swipe to look
+
+Acceptance criteria:
+- While playing on a touch screen, a stick shows on the left and FIRE and RELOAD buttons on the right, over the view and away from the HUD and the minimap. They never show on a desktop, nor on the menu or end screens.
+- The stick walks and turns, the buttons fire and reload, and a swipe on the view turns and looks, both with the frame turned and without it.
+- Keyboard and mouse behave exactly as before.
+
+Files: `index.html`, `js/touch.js`, `js/player.js`, `js/main.js`, `tests/touch.test.js`.
+
+Decisions:
+- The stick moves forward and backward up and down, and turns left and right, like the arrows (TDD 2.2). The three controls Juanma listed are then enough to play; the swipe adds the finer aim and the vertical look. Strafing stays a keyboard control.
+- The stick is analog. `updatePlayer` takes its axes as an optional fourth argument and adds them to the keys, clamped to -1 and 1. The normalization of D-12e divides only by a length over 1, so the keys move exactly as before and half a push walks at half speed.
+- A dead zone of 0.15 of the radius, with the rest stretched back to the full range. The base jumps under the thumb anywhere on the left half of the view and returns to its corner when released, so the thumb never has to land exactly on it.
+- The buttons call `press()` on the same fire and reload inputs as Space and R, so the shot keeps its one second cooldown and the reload its rules. The swipe calls `addMovement` on the mouse input and is spent by the same `consumeTurn` and `consumeLook`, with the mouse sensitivity times 1.5: a thumb travels fewer pixels than a mouse for the same turn.
+- One layer over the view takes every touch and cancels its default action, so the browser neither scrolls nor zooms, and a tap sends no mouse events that would fire twice or ask for pointer lock. Touches are tracked by identifier, so the stick and a swipe or a button work at the same time.
+- A touch arrives in window coordinates. With the frame turned, an offset (dx, dy) from the frame center is (dy, -dx) inside it, the inverse rotation; the stick, the left half test and the swipe all work in frame pixels.
+- Hiding the controls (end screens, menu) lets go of every touch, so a game that ended with the stick pushed does not start the next one walking.
+- Round controls in the steel and blood colors of the UI: a red FIRE with the Lucide crosshair icon and a steel RELOAD with rotate-ccw, sized with the frame height (`cqh`) and clamped, so a phone and a tablet both get thumb sized controls.
+
+## D-67c: Compact screens on short frames and a touch Controls list
+
+Acceptance criteria:
+- Controls lists the touch controls on a touch screen and the keys and mouse on a desktop.
+- On every phone size of D-67a, the menu, Controls, Credits and the victory and defeat screens (before and after submitting a score) fit without scrolling.
+- The desktop screens look as before.
+
+Files: `index.html`.
+
+Decisions:
+- Two lists in Controls, shown by `data-input` on the body, plus a note: the stick follows the left thumb and the game is always landscape.
+- Container queries on the game frame, only with `data-input="touch"`: under 560 px of frame height the menu puts the logo beside the buttons, the end screens put Play again and Main menu beside the stats and the top scores, and titles, buttons and lists get smaller; under 400 px (an iPhone in Safari leaves about 340) Controls and Credits tighten once more. Measured: every screen's scroll height equals its height on the 750 by 340 frame.
+- The hover colors of the menu buttons apply only where the pointer can hover, so a tapped button does not stay amber.
+
+## D-67d: Document the touch controls in the TDD and the README
+
+Acceptance criteria:
+- TDD 2.2 describes the touch controls and how they feed the same inputs; 2.3.4 the touch Controls list and the compact screens; 6.3 the `touch` file; 6.5 the turned frame and the inverse rotation of a touch.
+- The README documents both control schemes, the turned view, full screen and the checked sizes.
+
+Files: `docs/TDD.md`, `README.md`, `docs/BACKLOG.md`, `CLAUDE.md`.
 
 ## Desirables
 
