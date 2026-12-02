@@ -3217,6 +3217,8 @@ Decisions:
 - The tests run on Node 22 before the deploy: `main` is the version the professor sees, and a red check stops a broken build from reaching it.
 - GitHub Pages sends `Cache-Control: max-age=600`. The workflow tags each `<script>` with the short commit (`?v=abc1234`) with one `sed`, so a new `index.html` never runs next to an old cached script. The local `index.html` stays untouched, so the double click and the test loader read it as before.
 - `assets/` goes out too: the game never loads it, but it holds the licenses of the embedded icons, sprites and sounds.
+- First run, 2026-12-02: Actions was disabled in the repo settings (left so since the old workflow was removed on 2026-11-24), so the push to `main` started nothing. Once enabled, a run by hand passed the tests and uploaded the artifact (4.8 MB), but `deploy-pages@v4` did not find it. Fix: the current majors (`checkout@v7`, `setup-node@v7`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`, all on Node 24, which also clears the Node 20 warning) and the two job layout of the `deploy-pages` README: `build` tests and uploads, `deploy` waits for it with `needs` and is the only job with `pages: write` and `id-token: write`.
+- Access: the `Protect main` ruleset restricts updates, deletion and force pushes on the default branch, with only the repository admin (Juanma) allowed to bypass, so Alejo works up to `develop`. The `github-pages` environment only deploys from `main`, so a workflow edited on `develop` cannot publish either.
 
 ## D-68b: Usage metrics with Umami on the published game: game events and errors
 

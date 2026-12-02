@@ -281,7 +281,7 @@ Juanma maneja git con GitHub Desktop: revisa los cambios en la pestaña Changes,
 Ramas:
 
 - `develop`: rama de trabajo. Cada historia se implementa, se valida y se commitea acá.
-- `main`: versión estable, la que ve el profesor. Solo recibe merges de `develop`, nunca commits directos.
+- `main`: versión estable, la que ve el profesor. Solo recibe merges de `develop`, nunca commits directos. La protege el ruleset `Protect main` de GitHub: solo Juanma (admin del repo) puede actualizarla, así que Alejo llega hasta `develop`.
 - Pase a `main`, después de cada historia validada y pusheada en `develop`: en GitHub Desktop, Current Branch `main`, Branch > Merge into current branch > `develop`, Push origin, y volver a Current Branch `develop`. Como `main` no tiene commits propios, el merge es fast forward y las dos ramas quedan en el mismo commit.
 - El push de `main` publica: la Action de `.github/workflows/deploy-pages.yml` corre los tests y sube el juego a https://juanmagelay.github.io/Hurlinstein3D/ en uno o dos minutos (TDD 6.9). Si un test falla, la versión publicada sigue como estaba y GitHub avisa por mail. El avance se ve en la pestaña Actions del repo.
 - Si algo falla en `main`, se corrige en `develop` y se repite el pase.
