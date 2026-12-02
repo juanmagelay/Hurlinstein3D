@@ -129,7 +129,7 @@ The game is published with GitHub Pages at https://juanmagelay.github.io/Hurlins
 
 GitHub Pages lets a browser keep each file for 10 minutes, so the workflow tags every `<script>` with the commit (`js/main.js?v=abc1234`): a new `index.html` always asks for new scripts and never runs with old cached ones.
 
-Usage metrics go to [Umami](https://umami.is), under a website of their own, set in `analyticsWebsiteId` in `js/analytics.js` (empty turns them off). The Umami script only loads on the published address over https; a double click, a local server or any other address sends nothing. Umami records the visit, browser, OS, device type, country, referrer and the utm parameters of the link (the portfolio links with `utm_source=portfolio`). The game adds these events:
+Usage metrics go to [Umami](https://umami.is), into the same website as the team's portfolio, set in `analyticsWebsiteId` in `js/analytics.js` (empty turns them off). Filter by the URL `/Hurlinstein3D/` to see only the game; a visitor who goes from the portfolio to the game stays one visitor, with the whole path. The Umami script only loads on the published address over https; a double click, a local server or any other address sends nothing. Umami records the visit, browser, OS, device type, country, referrer and the utm parameters of the link. The portfolio shares the domain and the website, so Umami counts it as internal traffic: that is why it links to the game with `utm_source=portfolio`. The game adds these events:
 
 | Event | When | Data |
 |---|---|---|

@@ -1,5 +1,5 @@
-// D-68b / TDD 6.9: game metrics with Umami, the tool of the team's portfolio,
-// under a website of its own. Only the published game sends anything: a double
+// D-68b / TDD 6.9: game metrics with Umami, in the same website as the team's
+// portfolio (D-68d). Only the published game sends anything: a double
 // click (file://), a local server or any other address keeps the game offline
 // (TDD 6.2). A blocker that stops the Umami script only loses the metrics;
 // every call here is safe without it and the game never waits for it.
@@ -7,8 +7,9 @@
 const analyticsHost = "juanmagelay.github.io";
 const analyticsPathPrefix = "/hurlinstein3d/";
 const analyticsScriptUrl = "https://cloud.umami.is/script.js";
-// The website id of the game in Umami. Empty keeps the metrics off.
-const analyticsWebsiteId = "";
+// D-68d: the Umami website of the portfolio, which the game shares; its pages
+// are told apart by the /Hurlinstein3D/ path. Empty keeps the metrics off.
+const analyticsWebsiteId = "f32a0c5f-6eb5-47bd-b237-bba30a666281";
 // An error inside the ticker repeats every frame, so a page load reports at
 // most this many different errors
 const analyticsMaxErrors = 5;

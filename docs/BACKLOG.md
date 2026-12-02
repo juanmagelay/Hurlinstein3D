@@ -4,7 +4,7 @@ Source of truth: `docs/TDD.md` (TDD v1.2, updated on 2026-11-28). Work follows t
 
 Branches: every story is committed on `develop`, and once validated `develop` is merged into `main` (fast forward). `main` never gets direct commits. Details in `CLAUDE.md` section 10.3.
 
-Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d. The review of D-45a to D-64 on 2026-11-30 adds D-65a to D-65d, with the freeze fix first. The same day the team asked for D-66a to D-66f: the cleanups of that review, a healing sound and a slower start since D-45b. On 2026-12-01 Juanma asked for phones and tablets: D-67a to D-67d, in order, implemented without a validation stop. On 2026-12-02 Juanma asked to publish the game from its own repo with GitHub Pages at `juanmagelay.github.io/Hurlinstein3D`, with usage metrics in Umami: D-68a to D-68c.
+Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d. The review of D-45a to D-64 on 2026-11-30 adds D-65a to D-65d, with the freeze fix first. The same day the team asked for D-66a to D-66f: the cleanups of that review, a healing sound and a slower start since D-45b. On 2026-12-01 Juanma asked for phones and tablets: D-67a to D-67d, in order, implemented without a validation stop. On 2026-12-02 Juanma asked to publish the game from its own repo with GitHub Pages at `juanmagelay.github.io/Hurlinstein3D`, with usage metrics in Umami: D-68a to D-68c. The Umami plan allows one website, so D-68d sends the game to the portfolio's.
 
 | ID | Story | Priority | TDD phase | Depends on | Status |
 |---|---|---|---|---|---|
@@ -209,6 +209,7 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-68a | Publish the game on GitHub Pages on every push to `main` | P1 | 4 | D-67d | done |
 | D-68b | Usage metrics with Umami on the published game: game events and errors | P1 | 4 | D-68a | done |
 | D-68c | Document the publishing and the metrics in the TDD, CLAUDE.md and the README | P2 | 4 | D-68a, D-68b | done |
+| D-68d | Send the metrics to the portfolio's Umami website | P1 | 4 | D-68b | done |
 
 ## Backlog review (2026-11-20)
 
@@ -3230,8 +3231,8 @@ Acceptance criteria:
 Files: `js/analytics.js`, `index.html`, `js/main.js`, `tests/analytics.test.js`.
 
 Decisions:
-- Umami instead of PostHog, chosen by Juanma: it already measures the portfolio, so both live in one dashboard, under separate websites. Both are on the EasyPrivacy list (`||umami.is^$third-party`, checked on 2026-12-02), so uBlock Origin and Brave block either one. Counting those visits would need the script and its endpoint on the game's own domain through a proxy, and GitHub Pages only serves files. Accepted: those visits go uncounted and the game is unaffected.
-- `analyticsWebsiteId` holds the game's Umami website id; empty turns the metrics off. The metrics turn on only over https on `juanmagelay.github.io` under `/hurlinstein3d/` (compared in lowercase), so the portfolio pages, which share the host, never send game events.
+- Umami instead of PostHog, chosen by Juanma: it already measures the portfolio, so both live in one dashboard (in one website since D-68d). Both are on the EasyPrivacy list (`||umami.is^$third-party`, checked on 2026-12-02), so uBlock Origin and Brave block either one. Counting those visits would need the script and its endpoint on the game's own domain through a proxy, and GitHub Pages only serves files. Accepted: those visits go uncounted and the game is unaffected.
+- `analyticsWebsiteId` holds the Umami website id (the portfolio's since D-68d); empty turns the metrics off. The metrics turn on only over https on `juanmagelay.github.io` under `/hurlinstein3d/` (compared in lowercase), so the portfolio pages, which share the host, never send game events.
 - The Umami script is added by `startAnalytics` instead of a `<script>` tag, so the double click makes no request (TDD 6.2). It is the first call of `startGame`, so the errors of the startup are caught too.
 - Events sent before the script arrives wait in a queue and go out when it loads; a script that fails or loads without `umami` empties the queue and turns the metrics off for that page load. Every call to Umami sits in a try, so the metrics can never stop the game.
 - Errors: the `error` and `unhandledrejection` listeners send `js_error` with the message and, when known, the file and line without the address or the `?v=` tag. An error in the ticker repeats every frame, so each page load reports each different error once and at most five.
@@ -3249,7 +3250,21 @@ Acceptance criteria:
 Files: `docs/TDD.md`, `CLAUDE.md`, `README.md`, `docs/BACKLOG.md`.
 
 Decisions:
-- The game is always called Hurlinstein3D. The `hurlingstein3d` spelling only lived in the portfolio's path; this repo had none. The portfolio changes (landing renamed, a redirect from the old path, the copy of the game removed, Play opening the game in a new tab with `utm_source=portfolio`) belong to the portfolio repo and are handed over as a prompt for its own session.
+- The game is always called Hurlinstein3D. A `hurlingstein3d` spelling only lived in the agent's notes: this repo had none, and the portfolio already uses `/games/hurlinstein3d/`, so nothing is renamed. The portfolio changes (the copy of the game and the iframe removed, Play opening the game in a new tab with `utm_source=portfolio` and its `game-play` Umami event kept) belong to the portfolio repo and are handed over as a prompt for its own session.
+
+## D-68d: Send the metrics to the portfolio's Umami website
+
+Acceptance criteria:
+- The published game sends its visits and events to the portfolio's Umami website; filtering by the URL `/Hurlinstein3D/` shows only the game.
+- A double click, a local server and the portfolio pages still send no game events.
+
+Files: `js/analytics.js`, `docs/TDD.md`, `README.md`, `docs/BACKLOG.md`.
+
+Decisions:
+- Juanma's Umami plan reached its website limit, so the game shares the portfolio's website (`f32a0c5f-6eb5-47bd-b237-bba30a666281`, already public in the portfolio's HTML) instead of one of its own.
+- The cost: the portfolio totals include the players. The URL filter separates them, and the game's event names (`menu_viewed`, `run_ended` and the rest) do not clash with the portfolio's (`game-play`, `cv-download`).
+- The gain: a visitor who goes from the portfolio to the game stays one visitor, so the path from the Play click to the end of a run reads in one place.
+- Sharing the domain and the website, the portfolio counts as internal traffic, not as a referrer; the `utm_source=portfolio` of its link is what tells those visits apart.
 
 ## Desirables
 
