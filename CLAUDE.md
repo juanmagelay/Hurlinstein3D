@@ -4,7 +4,7 @@
 
 Este es el brief permanente del agente de IA (Claude Code) que implementa las historias del backlog. Lo mantiene el equipo y se fue actualizando junto con el TDD. Muestra cómo se trabajó: el documento de diseño técnico como contrato, un backlog de historias con sus criterios de aceptación y decisiones (`docs/BACKLOG.md`), tests automáticos de la lógica pura, validación humana de cada historia en el navegador y git con dos ramas. Las secciones 6, 9 y 11 describen el arranque del proyecto y quedan como registro.
 
-Estado al 01/12/2026: el mínimo (H-01 a H-10) y las deseables D-01 a D-67 están cerrados (D-51, D-56 y D-61 se descartaron).
+Estado al 02/12/2026: el mínimo (H-01 a H-10) y las deseables D-01 a D-68 están cerrados (D-51, D-56 y D-61 se descartaron). El juego se publica en https://juanmagelay.github.io/Hurlinstein3D/ con cada push a `main` (10.3).
 
 ## 1. Rol
 
@@ -176,12 +176,12 @@ TDD 1.3, 2.3, 4.6 y Fase 4: oscurecimiento por distancia, color de pared por chu
 
 - Doble clic en `index.html`. Sin npm, bundler ni servidor para el entregable. Navegador de referencia: Chrome.
 - Sin `type="module"`, `import` ni `export`. Funciones y constantes globales; el orden de los `<script>` resuelve dependencias, con `main.js` al final.
-- Sin `fetch`, `Assets.load` ni imágenes del disco. Excepción: el ranking remoto usa `fetch` desde `js/ranking.js` contra la API externa de puntuaciones (base `https://backend-pixi.vercel.app/api`, `GET /top-puntuaciones`, `GET/POST /all-puntuaciones`); el resto del juego sigue sin red.
+- Sin `fetch`, `Assets.load` ni imágenes del disco. Excepción: el ranking remoto usa `fetch` desde `js/ranking.js` contra la API externa de puntuaciones (base `https://backend-pixi.vercel.app/api`, `GET /top-puntuaciones`, `GET/POST /all-puntuaciones`). Segunda excepción, las métricas de uso (TDD 6.9): `js/analytics.js` carga el script de Umami Cloud solo en la versión publicada (https sobre `juanmagelay.github.io/Hurlinstein3D/`); con doble clic, en localhost o en otra dirección no hace ningún pedido, y si un bloqueador frena el script el juego sigue igual. El resto del juego sigue sin red.
 - `lib/pixi.min.js`: bundle de navegador del paquete oficial `pixi.js` v8 (define el global `PIXI`), versión fija, copiado al repo. Podés obtenerlo en esta máquina (por ejemplo con `npm pack` del paquete y extrayendo el archivo de `dist/`); verificá que define `PIXI` antes de usarlo.
 
 ### 8.2 Estructura
 
-La de TDD 6.3 (`index.html`, `lib/`, `js/config.js`, `mapgen.js`, `world.js`, `player.js`, `raycaster.js`, `renderer.js`, `minimap.js`, `main.js`). Además, sin afectar el doble clic: `tests/`, `docs/` (TDD y `BACKLOG.md`) y `references/` (ignorada por git). Las deseables pueden sumar archivos (`js/hud.js`, `js/enemies.js`), siempre como scripts clásicos agregados en orden en `index.html`.
+La de TDD 6.3 (`index.html`, `lib/`, `js/config.js`, `mapgen.js`, `world.js`, `player.js`, `raycaster.js`, `renderer.js`, `minimap.js`, `main.js`). Además, sin afectar el doble clic: `tests/`, `docs/` (TDD y `BACKLOG.md`), `.github/workflows/deploy-pages.yml` (publicación, 10.3) y `references/` (ignorada por git). Las deseables pueden sumar archivos (`js/hud.js`, `js/enemies.js`), siempre como scripts clásicos agregados en orden en `index.html`.
 
 ### 8.3 Ticker (TDD 6.4)
 
@@ -283,6 +283,7 @@ Ramas:
 - `develop`: rama de trabajo. Cada historia se implementa, se valida y se commitea acá.
 - `main`: versión estable, la que ve el profesor. Solo recibe merges de `develop`, nunca commits directos.
 - Pase a `main`, después de cada historia validada y pusheada en `develop`: en GitHub Desktop, Current Branch `main`, Branch > Merge into current branch > `develop`, Push origin, y volver a Current Branch `develop`. Como `main` no tiene commits propios, el merge es fast forward y las dos ramas quedan en el mismo commit.
+- El push de `main` publica: la Action de `.github/workflows/deploy-pages.yml` corre los tests y sube el juego a https://juanmagelay.github.io/Hurlinstein3D/ en uno o dos minutos (TDD 6.9). Si un test falla, la versión publicada sigue como estaba y GitHub avisa por mail. El avance se ve en la pestaña Actions del repo.
 - Si algo falla en `main`, se corrige en `develop` y se repite el pase.
 
 ### 10.4 Tamaño y disciplina

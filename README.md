@@ -4,7 +4,9 @@ A first-person procedural dungeon built with grid raycasting, DDA and PixiJS 8. 
 
 ## Run
 
-Open `index.html` directly in Chrome. No installation, build step or development server is required, and the game runs offline. On a phone or a tablet, open it from any web address that serves the folder (for example the portfolio page) and play with the on-screen controls described below. Only the online ranking on the victory and defeat screens needs an internet connection; without one, submitting a score shows an error and the rest of the game keeps working.
+Play online at **https://juanmagelay.github.io/Hurlinstein3D/**, on a computer, a phone or a tablet. Every push to `main` publishes the new version there (see [Publishing and metrics](#publishing-and-metrics)).
+
+Or open `index.html` directly in Chrome. No installation, build step or development server is required, and the game runs offline. On a phone or a tablet, use the online version and play with the on-screen controls described below. Only the online ranking on the victory and defeat screens needs an internet connection; without one, submitting a score shows an error and the rest of the game keeps working.
 
 ## How to play
 
@@ -94,7 +96,8 @@ The game fills the browser window on any screen between 4:3 and 21:9, and adapts
 | `js/game-state.js` | Game states (menu, playing, victory, defeat), kill count and game time | 2.1, 2.3.4 |
 | `js/screens.js` | Show and hide the HTML screens, keyboard navigation in menus, and the mouse capture hint | 2.2, 2.3.4 |
 | `js/touch.js` | Phones and tablets: the finger as the main pointer, the frame turned to landscape on a device held upright, full screen and landscape lock on Start game, the analog stick, the FIRE and RELOAD buttons and the swipe that turns and looks | 2.2, 6.5 |
-| `js/ranking.js` | Score, initials and the remote ranking API, the only `fetch` in the game | 2.3.4, 6.2 |
+| `js/ranking.js` | Score, initials and the remote ranking API, the only `fetch` the game makes itself | 2.3.4, 6.2 |
+| `js/analytics.js` | Usage metrics with Umami, only on the published game: loads the Umami script, queues the early events, reports uncaught errors and builds the end of run data | 6.2, 6.9 |
 | `js/sound-sheet.js` | Every sound and music track embedded as an M4A (AAC) data URI, copied from `assets/sounds/` | 2.3.7, 6.2 |
 | `js/audio.js` | Audio engine: one AudioContext opened on the first click, key or lifted tap, sounds decoded once with `decodeAudioData` (no `fetch`), master, music and effects gains, mute, a track per game state with crossfades and stings, and enemy sounds panned with the dot product and attenuated with the inverse of the distance | 2.3.7, 6.2, 6.4 |
 | `js/main.js` | PixiJS application, scene, CRT filter over the 3D view, window resize and turn, and ticker | 2.3.6, 6.4, 6.5 |
@@ -104,10 +107,11 @@ The game fills the browser window on any screen between 4:3 and 21:9, and adapts
 | `assets/sounds/` | The embedded sounds and music tracks, and their sources, licenses and processing | 2.3.7 |
 | `assets/gun-sprites/` | `Sgun.png`, the source of the shotgun strip in `js/weapon-sheet.js`, and its source and license | 2.3.1 |
 | `assets/ui-bars/` | Source and license of the three HUD bar sheets embedded in `js/hud.js`; the pack itself is not redistributed | 2.3.3 |
+| `.github/workflows/deploy-pages.yml` | Publishes the game on GitHub Pages on every push to `main`, after the tests pass | 6.9 |
 | `docs/TDD.md` | Technical design document, in Spanish: the contract the code follows | All |
 | `docs/BACKLOG.md` | User stories in order, with acceptance criteria and the decisions taken in each one | 7.1 |
 | `docs/img/` | Figures of the TDD | 4.2 |
-| `tests/` | Node tests for the seeded random, world generation and `getCell`, DDA, movement and collisions, projection, minimap, enemies and the boss, projectiles, blood stains and drops, HUD, weapon and ammo, game states and reset, screens, touch controls and the turned frame, ranking, audio and admin settings; `tests/load-scripts.js` loads the `js/` files in the `index.html` order | 7.2, 7.3 |
+| `tests/` | Node tests for the seeded random, world generation and `getCell`, DDA, movement and collisions, projection, minimap, enemies and the boss, projectiles, blood stains and drops, HUD, weapon and ammo, game states and reset, screens, touch controls and the turned frame, ranking, metrics, audio and admin settings; `tests/load-scripts.js` loads the `js/` files in the `index.html` order | 7.2, 7.3 |
 
 ## Tests
 
@@ -118,6 +122,27 @@ node --test "tests/*.test.js"
 ```
 
 The quotes let Node expand the pattern instead of the shell. `tests/load-scripts.js` loads the `js/` files in the same order as `index.html` into a single `vm` context, so the tests see the same global functions as the browser. Drawing is checked by hand in Chrome.
+
+## Publishing and metrics
+
+The game is published with GitHub Pages at https://juanmagelay.github.io/Hurlinstein3D/. Every push to `main` runs `.github/workflows/deploy-pages.yml`, which runs the tests and publishes `index.html`, `lib/`, `js/` and `assets/` (for the licenses); `docs/` and `tests/` stay in the repo. A failing test leaves the published version as it was. Progress shows in the Actions tab, and the workflow can also be run by hand from there. The repo setting it needs, once: Settings, Pages, Build and deployment, Source: GitHub Actions.
+
+GitHub Pages lets a browser keep each file for 10 minutes, so the workflow tags every `<script>` with the commit (`js/main.js?v=abc1234`): a new `index.html` always asks for new scripts and never runs with old cached ones.
+
+Usage metrics go to [Umami](https://umami.is), under a website of their own, set in `analyticsWebsiteId` in `js/analytics.js` (empty turns them off). The Umami script only loads on the published address over https; a double click, a local server or any other address sends nothing. Umami records the visit, browser, OS, device type, country, referrer and the utm parameters of the link (the portfolio links with `utm_source=portfolio`). The game adds these events:
+
+| Event | When | Data |
+|---|---|---|
+| `menu_viewed` | The main menu opens, on load or after a game | |
+| `controls_viewed` | Controls opens | |
+| `credits_viewed` | Credits opens | |
+| `run_started` | A game starts | `input`: `touch` or `desktop` |
+| `run_ended` | A game ends in victory or defeat | `result`, `input`, `kills`, `score`, `seconds`, `average_fps` |
+| `score_submitted` | The ranking API took the score | `result`, `score` |
+| `score_submit_failed` | The ranking API answered with an error or did not answer | `result`, `message` |
+| `js_error` | An uncaught JavaScript error or promise rejection | `message`, with file and line when known |
+
+Started games minus ended games are the abandoned ones. Each page load reports each different error once and at most five, since an error in the ticker would repeat every frame. Umami sets no cookies and the initials never reach it. Ad blockers that use the EasyPrivacy list (uBlock Origin, Brave) block Umami Cloud: those visits are not counted, and the game works the same. To leave your own browser out of the counts, run `localStorage.setItem("umami.disabled", 1)` once in the console on any `juanmagelay.github.io` page.
 
 ## Verification
 

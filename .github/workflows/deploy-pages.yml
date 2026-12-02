@@ -1,0 +1,57 @@
+# D-68a / TDD 6.9: every push to main publishes the game on GitHub Pages, at
+# https://juanmagelay.github.io/Hurlinstein3D/. The tests run first; if one
+# fails, the published version stays as it was. Only what the browser needs
+# goes out (index.html, lib, js) plus assets, which holds the licenses.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  # Also from the Actions tab, with Run workflow
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer push waits for the one in progress
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The test runner needs Node 21 or newer to expand the pattern (CLAUDE.md 8.7)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run the tests
+        run: node --test "tests/*.test.js"
+
+      - name: Collect the published files
+        run: |
+          mkdir _site
+          cp -R lib js assets _site/
+          # GitHub Pages lets a browser keep each file for 10 minutes. Tagging
+          # every script with the commit makes a new index.html ask for new
+          # scripts, so it never runs with an old one from the cache.
+          version="${GITHUB_SHA::7}"
+          sed -E "s#<script src=\"([^\"]+\.js)\"></script>#<script src=\"\1?v=${version}\"></script>#" index.html > _site/index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

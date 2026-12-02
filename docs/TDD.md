@@ -17,7 +17,8 @@ Actualizado el 13 de octubre de 2026 (feedback profesor)
 Actualizado el 26 de noviembre de 2026 (feedback profesor y alcance deseable)
 Actualizado el 28 de noviembre de 2026 (dirección de materiales y legibilidad visual)  
 Actualizado el 30 de noviembre de 2026 (salas, enfermerías e IA de los enemigos)  
-Actualizado el 1 de diciembre de 2026 (celulares y tabletas)
+Actualizado el 1 de diciembre de 2026 (celulares y tabletas)  
+Actualizado el 2 de diciembre de 2026 (publicación web y métricas)
 
 # 1. Introducción
 ## 1.1 Contexto y consigna
@@ -355,6 +356,8 @@ PixiJS se usa desde el objeto global PIXI que define pixi.min.js, el bundle de n
 
 La decisión tiene un costo, que es no poder usar módulos ni cargar recursos externos, y un beneficio que para esta materia pesa más: el corrector abre el archivo y el juego anda, sin instalar nada.
 
+La misma carpeta se publica en la web sin cambios, así que el doble clic y la versión publicada corren el mismo código (6.9).
+
 ## 6.2 Restricciones del protocolo file://
 Abrir la página desde el disco impone dos reglas que condicionan toda la arquitectura:
 
@@ -366,7 +369,7 @@ Abrir la página desde el disco impone dos reglas que condicionan toda la arquit
 
 - **Bibliotecas copiadas y cargadas en orden.** pixi-filters 6.1.5, con licencia MIT, trae el filtro CRT (2.3.6). Va copiada sin cambios en lib/pixi-filters.js, con su versión y su huella SHA-256 anotadas en el README, y se carga con un script clásico justo después de pixi.min.js, porque agrega sus filtros al global PIXI.filters.
 
-La única petición de red del juego es la del ranking a la API externa (2.3.4). La restricción de file:// alcanza a los archivos del disco: un fetch a un servidor https funciona aunque la página se abra con doble clic, y si la API no responde el juego sigue sin ranking.
+Abierto con doble clic, la única petición de red del juego es la del ranking a la API externa (2.3.4). La versión publicada suma las métricas de uso (6.9), que se apagan solas en cualquier otra dirección. La restricción de file:// alcanza a los archivos del disco: un fetch a un servidor https funciona aunque la página se abra con doble clic, y si la API no responde el juego sigue sin ranking.
 
 ## 6.3 Estructura de archivos
 ```
@@ -412,6 +415,7 @@ El alcance deseable suma lib/pixi-filters.js, cargado justo después de pixi.min
 | logo-sheet   | Logotipo del menú principal embebido como data URI                                    |
 | game-state   | Estados de la partida, contador de enemigos eliminados y reinicio                    |
 | ranking      | Puntaje, envío de la partida y lectura del ranking en la API externa (2.3.4)         |
+| analytics    | Métricas de uso con Umami, solo en la versión publicada: eventos del juego y errores (6.9) |
 | sound-sheet  | Sonidos y pistas de música embebidos como data URI (2.3.7)                          |
 | audio        | Apertura del audio con el primer gesto, decodificación única, volúmenes, música de cada estado y sonidos ubicados por distancia y lado (2.3.7) |
 | screens      | Menú principal, controles, créditos y pantallas de victoria y derrota                |
@@ -460,6 +464,28 @@ Dibuja una ventana de 21 por 21 celdas centrada en el jugador, leyendo getCell, 
 - El estado del jugador son seis números: posX, posY, dirX, dirY, planeX y planeY. Les suman tres que solo cambian el dibujo: el ángulo vertical de la mirada (3.4), la fase del paso y la intensidad del balanceo (6.6).
 
 - La cámara que dibuja es un objeto creado una sola vez con ocho números: los seis del jugador más pitch y posZ (3.4). En cada cuadro copia dir y plane, corre la posición con el balanceo de los pasos y convierte la mirada y el paso en pitch y posZ. Las paredes, el piso, el cielorraso, los enemigos, las gotas y los proyectiles se dibujan con ella; el minimapa, las colisiones y el disparo usan al jugador.
+
+## 6.9 Publicación y métricas
+El juego se publica en https://juanmagelay.github.io/Hurlinstein3D/ con GitHub Pages. Cada push a la rama main dispara una GitHub Action (.github/workflows/deploy-pages.yml) que corre los tests y publica index.html, lib, js y assets, la carpeta que guarda las licencias; docs y tests quedan solo en el repositorio. Si un test falla, la versión publicada sigue como estaba.
+
+GitHub Pages deja que el navegador guarde cada archivo hasta diez minutos. Para que un index.html nuevo nunca corra con un script viejo guardado, la Action agrega a cada \<script\> el identificador del commit (por ejemplo js/main.js?v=abc1234), y cada versión pide sus propios archivos.
+
+Las métricas de uso van a Umami, la misma herramienta del portfolio del equipo, en un sitio propio del juego. js/analytics.js carga el script de Umami solo cuando la página corre en la dirección publicada: con doble clic, en un servidor local o en otra dirección no hace ningún pedido. Umami registra por su cuenta la visita, el navegador, el sistema, el tipo de dispositivo, el país, la página de origen y los parámetros utm del enlace; el portfolio enlaza al juego con utm_source=portfolio. El juego suma sus propios eventos:
+
+| **Evento**          | **Cuándo**                                                   | **Datos**                                            |
+|---------------------|--------------------------------------------------------------|------------------------------------------------------|
+| menu_viewed         | Se abre el menú principal, al cargar o al volver de una partida | Ninguno                                           |
+| controls_viewed     | Se abre Controles                                            | Ninguno                                              |
+| credits_viewed      | Se abre Créditos                                             | Ninguno                                              |
+| run_started         | Empieza una partida                                          | input: touch o desktop                               |
+| run_ended           | La partida termina en victoria o derrota                     | result, input, kills, score, seconds y average_fps   |
+| score_submitted     | La API del ranking aceptó el puntaje                         | result y score                                       |
+| score_submit_failed | La API del ranking respondió con error o no respondió        | result y el mensaje de error                         |
+| js_error            | Un error de JavaScript que nadie capturó                     | El mensaje, con archivo y línea cuando se conocen    |
+
+Las partidas empezadas menos las terminadas dan las abandonadas. average_fps divide los cuadros dibujados en juego por los segundos jugados y muestra cómo corre el raycaster en cada dispositivo. Un error dentro del ticker se repetiría en cada cuadro, por eso cada carga de la página reporta cada error distinto una sola vez y como mucho cinco.
+
+Umami no usa cookies, y el juego no le manda las iniciales del ranking. Las métricas nunca frenan el juego: los eventos que llegan antes que el script esperan en una cola, y si un bloqueador de anuncios impide cargarlo, como hacen uBlock Origin y Brave con la lista EasyPrivacy, esa visita no se cuenta y el juego sigue igual. Contar también esas visitas exigiría servir las métricas desde el propio dominio a través de un servidor intermedio, y GitHub Pages solo sirve archivos.
 
 # 7. Plan de trabajo
 ## 7.1 Fases de desarrollo

@@ -25,6 +25,8 @@ function applyScreenWidth(app, scene, width) {
 
 // TDD 6.4: app.init is async, so startup lives in an async function
 async function startGame() {
+  // D-68b: first, so an error while the scene is built is reported too
+  startAnalytics(window);
   // D-37d: the menu logo, before the first await so it shows with the menu
   document.getElementById("menu-logo").src = logotypeDataUri;
   useWallTextures = gameSettings.useWallTextures;
@@ -178,6 +180,13 @@ async function startGame() {
   // D-16b: the admin panel is HTML over the game, wired once
   const adminPanel = createAdminPanel(document, player);
 
+  // D-68b: the control scheme of a run, as the body's data-input names it
+  function getInputMode() {
+    return viewLayout.touch ? "touch" : "desktop";
+  }
+  // D-68b: frames drawn while playing, for the average FPS of the run
+  let runFrames = 0;
+
   // D-18a / D-20a: the buttons change the state; the ticker syncs the visible
   // screen to it. A new game resets the world, places the enemies and plays.
   function startNewGame() {
@@ -188,6 +197,8 @@ async function startGame() {
     resetGame();
     placeGameEnemies(player, gameSettings.enemiesPerGame);
     setGameState(gameStatePlaying);
+    runFrames = 0;
+    trackEvent("run_started", { input: getInputMode() });
   }
   document.getElementById("start-game").addEventListener("click", startNewGame);
   document.getElementById("play-again").addEventListener("click", startNewGame);
@@ -202,9 +213,11 @@ async function startGame() {
   // D-18b: Controls and Credits are sub-screens of the menu; Back returns to it.
   document.getElementById("show-controls").addEventListener("click", () => {
     showScreen("controls-screen");
+    trackEvent("controls_viewed");
   });
   document.getElementById("show-credits").addEventListener("click", () => {
     showScreen("credits-screen");
+    trackEvent("credits_viewed");
   });
   document.getElementById("controls-back").addEventListener("click", () => {
     showScreen("menu-screen");
@@ -226,17 +239,34 @@ async function startGame() {
     playMusicForState(gameState);
     if (gameState === gameStateMenu) {
       showScreen("menu-screen");
+      trackEvent("menu_viewed");
     } else if (gameState === gameStateDefeat) {
       updateEndStats("defeat");
       resetScoreSubmit("defeat");
       showScreen("defeat-screen");
+      trackRunEnd("defeat");
     } else if (gameState === gameStateVictory) {
       updateEndStats("victory");
       resetScoreSubmit("victory");
       showScreen("victory-screen");
+      trackRunEnd("victory");
     } else {
       hideScreens();
     }
+  }
+
+  // D-68b: the result and the numbers of the end screen, plus the input and FPS
+  function trackRunEnd(result) {
+    const kills = getKillCount();
+    const runEnd = getRunEndData({
+      result,
+      input: getInputMode(),
+      kills,
+      score: getScore(kills, result === "victory"),
+      seconds: getGameTime(),
+      frames: runFrames,
+    });
+    trackEvent("run_ended", runEnd);
   }
 
   // D-19d / D-32: the end screens show the kills and the game time
@@ -265,8 +295,11 @@ async function startGame() {
         return;
       }
       button.disabled = true;
+      const score = getScore(getKillCount(), isVictory);
       try {
-        await submitScore(nombre, getScore(getKillCount(), isVictory));
+        await submitScore(nombre, score);
+        // D-68b: the initials never go to the metrics
+        trackEvent("score_submitted", { result: prefix, score });
         const top = await fetchTopScores();
         renderRanking(list, top);
         submitBlock.hidden = true;
@@ -276,6 +309,7 @@ async function startGame() {
         errorElement.textContent = error.message;
         errorElement.hidden = false;
         button.disabled = false;
+        trackEvent("score_submit_failed", { result: prefix, message: error.message });
       }
     });
   }
@@ -368,6 +402,7 @@ async function startGame() {
     }
     // D-19d: the game time advances only while playing
     addGameTime(ticker.deltaTime);
+    runFrames += 1;
     turnPlayerWithMouse(player, mouseTurnPixels);
     lookPlayerWithMouse(player, mouseLookPixels);
     // D-40d: the distance actually walked moves the footstep bob

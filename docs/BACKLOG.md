@@ -4,7 +4,7 @@ Source of truth: `docs/TDD.md` (TDD v1.2, updated on 2026-11-28). Work follows t
 
 Branches: every story is committed on `develop`, and once validated `develop` is merged into `main` (fast forward). `main` never gets direct commits. Details in `CLAUDE.md` section 10.3.
 
-Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d. The review of D-45a to D-64 on 2026-11-30 adds D-65a to D-65d, with the freeze fix first. The same day the team asked for D-66a to D-66f: the cleanups of that review, a healing sound and a slower start since D-45b. On 2026-12-01 Juanma asked for phones and tablets: D-67a to D-67d, in order, implemented without a validation stop.
+Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added in the 2026-11-20 review use P0 (unblocks the rest) to P3 (only if time allows) and are listed in execution order. D-21 (enemy sprite) does not depend on the game flow stories and can be pulled forward. Rows added on 2026-11-22 (team and professor feedback) use the same scale and go before the pending game flow stories: D-08d first, D-27 second, then D-12, D-28, D-29 and D-30 in the order the team listed them. Rows added on 2026-11-24 (professor feedback) use the same scale: first D-42 (the docs and tests catch up with the projectile already in the game), then the order the professor gave: D-39 (enemy death and blood), D-40 (vertical look and footstep bob), D-41 (sound and music). The visual refinement requested on 2026-11-28 is P1 and runs in order D-45a to D-45d. The review of D-45a to D-64 on 2026-11-30 adds D-65a to D-65d, with the freeze fix first. The same day the team asked for D-66a to D-66f: the cleanups of that review, a healing sound and a slower start since D-45b. On 2026-12-01 Juanma asked for phones and tablets: D-67a to D-67d, in order, implemented without a validation stop. On 2026-12-02 Juanma asked to publish the game from its own repo with GitHub Pages at `juanmagelay.github.io/Hurlinstein3D`, with usage metrics in Umami: D-68a to D-68c.
 
 | ID | Story | Priority | TDD phase | Depends on | Status |
 |---|---|---|---|---|---|
@@ -206,6 +206,9 @@ Priority: rows up to D-13d use the TDD scope (Required, Desirable). Rows added i
 | D-67b | On-screen stick, fire and reload, and a swipe to look | P1 | 4 | D-67a, D-12, D-40b | done |
 | D-67c | Compact screens on short frames and a touch Controls list | P1 | 4 | D-67a, D-37a | done |
 | D-67d | Document the touch controls in the TDD and the README | P2 | 4 | D-67a, D-67b, D-67c | done |
+| D-68a | Publish the game on GitHub Pages on every push to `main` | P1 | 4 | D-67d | done |
+| D-68b | Usage metrics with Umami on the published game: game events and errors | P1 | 4 | D-68a | done |
+| D-68c | Document the publishing and the metrics in the TDD, CLAUDE.md and the README | P2 | 4 | D-68a, D-68b | done |
 
 ## Backlog review (2026-11-20)
 
@@ -3197,6 +3200,54 @@ Acceptance criteria:
 - The README documents both control schemes, the turned view, full screen and the checked sizes.
 
 Files: `docs/TDD.md`, `README.md`, `docs/BACKLOG.md`, `CLAUDE.md`.
+
+## D-68a: Publish the game on GitHub Pages on every push to `main`
+
+Acceptance criteria:
+- A push to `main` runs the tests and, if they pass, publishes the game at https://juanmagelay.github.io/Hurlinstein3D/ within a couple of minutes, with no manual upload.
+- A failing test leaves the published version as it was.
+- Only `index.html`, `lib/`, `js/` and `assets/` are published; `docs/`, `tests/` and `CLAUDE.md` stay in the repo.
+- The published game opens straight into the menu, on a desktop and on a phone.
+
+Files: `.github/workflows/deploy-pages.yml`.
+
+Decisions:
+- GitHub Pages in the game's own repo, chosen by Juanma over Cloudflare Pages: no new account, and the portfolio repo stops carrying a copy of the game. The cost is the shared host with the portfolio and no preview URL for `develop`.
+- Deployed with a GitHub Actions workflow (upload artifact and deploy) instead of serving a branch, so only the playable files go out and Jekyll never processes the Markdown. The repo needs Settings, Pages, Source: GitHub Actions, once. `workflow_dispatch` lets the first deploy run by hand if `main` was pushed before that setting.
+- The tests run on Node 22 before the deploy: `main` is the version the professor sees, and a red check stops a broken build from reaching it.
+- GitHub Pages sends `Cache-Control: max-age=600`. The workflow tags each `<script>` with the short commit (`?v=abc1234`) with one `sed`, so a new `index.html` never runs next to an old cached script. The local `index.html` stays untouched, so the double click and the test loader read it as before.
+- `assets/` goes out too: the game never loads it, but it holds the licenses of the embedded icons, sprites and sounds.
+
+## D-68b: Usage metrics with Umami on the published game: game events and errors
+
+Acceptance criteria:
+- On the published game, Umami shows the visits with browser, OS, device type, country, referrer and utm, plus the events `menu_viewed`, `controls_viewed`, `credits_viewed`, `run_started`, `run_ended`, `score_submitted`, `score_submit_failed` and `js_error`.
+- A double click, a local server or any other address makes no request for the metrics.
+- With an ad blocker that stops the Umami script, the game works the same.
+
+Files: `js/analytics.js`, `index.html`, `js/main.js`, `tests/analytics.test.js`.
+
+Decisions:
+- Umami instead of PostHog, chosen by Juanma: it already measures the portfolio, so both live in one dashboard, under separate websites. Both are on the EasyPrivacy list (`||umami.is^$third-party`, checked on 2026-12-02), so uBlock Origin and Brave block either one. Counting those visits would need the script and its endpoint on the game's own domain through a proxy, and GitHub Pages only serves files. Accepted: those visits go uncounted and the game is unaffected.
+- `analyticsWebsiteId` holds the game's Umami website id; empty turns the metrics off. The metrics turn on only over https on `juanmagelay.github.io` under `/hurlinstein3d/` (compared in lowercase), so the portfolio pages, which share the host, never send game events.
+- The Umami script is added by `startAnalytics` instead of a `<script>` tag, so the double click makes no request (TDD 6.2). It is the first call of `startGame`, so the errors of the startup are caught too.
+- Events sent before the script arrives wait in a queue and go out when it loads; a script that fails or loads without `umami` empties the queue and turns the metrics off for that page load. Every call to Umami sits in a try, so the metrics can never stop the game.
+- Errors: the `error` and `unhandledrejection` listeners send `js_error` with the message and, when known, the file and line without the address or the `?v=` tag. An error in the ticker repeats every frame, so each page load reports each different error once and at most five.
+- `run_ended` carries the numbers of the end screen (kills, score, seconds) plus the input mode and the average FPS, the frames drawn while playing over the seconds played, which shows how the raycaster runs on each device. Started minus ended runs are the abandoned ones, so no event on page close.
+- `menu_viewed` fires when the state enters the menu (load and back from an end screen); the Back buttons of Controls and Credits do not count it again.
+- The initials never go to the metrics. Umami sets no cookies.
+
+## D-68c: Document the publishing and the metrics in the TDD, CLAUDE.md and the README
+
+Acceptance criteria:
+- TDD 6.9 describes the publishing, the cache tag, the metrics, the events and the blockers; 6.1 and 6.2 point to it, and 6.3 lists `analytics`.
+- CLAUDE.md 8.1 adds the metrics as the second network exception, 8.2 the workflow and 10.3 the deploy on the push of `main`.
+- The README gives the public URL, the Pages setting, the events and how to leave your own browser out of the counts.
+
+Files: `docs/TDD.md`, `CLAUDE.md`, `README.md`, `docs/BACKLOG.md`.
+
+Decisions:
+- The game is always called Hurlinstein3D. The `hurlingstein3d` spelling only lived in the portfolio's path; this repo had none. The portfolio changes (landing renamed, a redirect from the old path, the copy of the game removed, Play opening the game in a new tab with `utm_source=portfolio`) belong to the portfolio repo and are handed over as a prompt for its own session.
 
 ## Desirables
 
